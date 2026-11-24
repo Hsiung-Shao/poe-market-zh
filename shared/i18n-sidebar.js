@@ -114,7 +114,7 @@
       'sb.bulk.loadOff': '關',
       'sb.bulk.load50': '前 50 筆',
       'sb.bulk.load100': '前 100 筆',
-      'sb.bulk.minLabel': '至少幾筆才列出',
+      'sb.bulk.minLabel': '最少筆數',
       'sb.bulk.min': '{n} 筆以上',
       'sb.bulk.totalTip': '已載入的這幾筆中,同一種通貨的標價合計(不同通貨不換算)',
       'sb.bulk.whisper': '複製密語',
