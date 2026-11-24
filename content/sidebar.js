@@ -152,7 +152,6 @@
     //   phase:idle / loading / first / busy / waiting / done / full / cap / stopped / noRate / policy / live / none / unavailable
     //   (各自的意思見 pumpBulkLoad 一節與 pmzBulk.planStep)
     bulkAuto: { phase: 'idle', epoch: null, loaded: 0, total: 0, steps: 0, retries: 0, rpcFails: 0, stopped: false, until: 0, rate: null, rateSeq: 0, lastFireAt: 0, lastRespAt: 0 },
-    bulkDirty: false, // 自動載入中滑鼠停在面板上 → 新資料先不重排名單,離開面板再畫
   };
 
   // 介面語言:改 PMZ_I18N 的語言 + 重填外殼文字(rail / 標頭 / 分頁列)。
@@ -1995,7 +1994,6 @@
   function resetBulk() {
     state.bulkFlipped.clear();
     state.bulkMsg = null;
-    state.bulkDirty = false;
     // 自動載入:步數、重試、429 停手都跟著這次搜尋重來(額度不重來 —— rate 是官方回報的,與搜尋無關)
     Object.assign(state.bulkAuto, { phase: 'idle', epoch: null, steps: 0, retries: 0, rpcFails: 0, stopped: false });
     pruneBulk();
@@ -2013,16 +2011,9 @@
     }
     if (state.bulk.size > BULK_MAX) pruneBulk();
     // ⚠ 資料到了才 render(同步),render 裡不可再非同步 append(CLAUDE.md「render 是清空再重畫」)
-    // 自動載入中且滑鼠停在面板上:名單先不重排 —— 分組依筆數排序,游標下的「購買」可能換成別的賣家。
-    //   記 dirty、狀態列提示,滑鼠離開面板或載入告一段落再畫(watchBulkLoad / onBulkStepDone)。
-    if (state.open && state.tab === 'bulk') {
-      if (bulkHoldList()) {
-        state.bulkDirty = true;
-        paintBulkStatus();
-      } else {
-        render();
-      }
-    }
+    // 2026-11-25 使用者要求載入中即時更新:拿掉 10-07「滑鼠在面板上先不重排」——
+    //   按「前 50 筆」時滑鼠必在面板上,整段載入名單都不動,看起來像沒同步。
+    if (state.open && state.tab === 'bulk') render();
     schedulePump(0); // 新的一批到了:看看要不要再載下一批
     paintSellerBadges();
     setTimeout(paintSellerBadges, 500); // JSON 剛到時官網多半還沒把列畫出來(與 result-links 同一招)
@@ -2157,13 +2148,11 @@
   //     真的收到 429 → 這次搜尋停手,等使用者按「繼續」:收到 429 代表估計已失準,自動接續可能連吃懲罰。
   //   · phase 只變狀態列(paintBulkStatus 就地改字),不整頁重畫。
   //   · 節奏常數與「回覆之後怎麼走」都在 pmzBulk(TIMING / afterStep),verify-bulk 用限流模擬器整套跑過。
-  const BULK_LOADING = new Set(['idle', 'loading', 'first', 'busy', 'waiting']);
   let bulkTimer = null;
   let bulkReq = null; // 在飛的詢問 { id, fire, wait, gap, timer }
   let bulkAgain = false; // 詢問在飛時又有觸發 → 回覆後再跑一次
   let bulkReqSeq = 0;
   let bulkStatusEl = null; // renderBulk 畫的狀態列節點
-  let panelHover = false;
 
   function bulkTarget() {
     return globalThis.pmzBulk ? globalThis.pmzBulk.normLoad(state.settings.bulkLoad) : 0;
@@ -2172,10 +2161,6 @@
   function bulkActive() {
     return state.open && state.tab === 'bulk' && state.settings.bulkSellers === true && bulkTarget() > 0
       && document.visibilityState === 'visible' && !globalThis.__pmzTour?.isActive?.();
-  }
-
-  function bulkHoldList() {
-    return panelHover && BULK_LOADING.has(state.bulkAuto.phase) && bulkTarget() > 0;
   }
 
   function schedulePump(ms) {
@@ -2248,14 +2233,6 @@
       next = 0;
     }
     if (next >= 0) schedulePump(next);
-    // 載入告一段落、或滑鼠已不在面板上:把先前延後的名單更新補上
-    if (state.bulkDirty && !bulkHoldList()) {
-      state.bulkDirty = false;
-      if (state.open && state.tab === 'bulk') {
-        render();
-        return;
-      }
-    }
     paintBulkStatus();
   }
 
@@ -2279,17 +2256,10 @@
     else if (d?.t === 'pmz:resultsStepDone') onBulkStepDone(d);
   }
 
-  // init 時掛一次:訊息、滑鼠在不在面板上、分頁前景 / 背景、離開頁面
+  // init 時掛一次:訊息、分頁前景 / 背景、離開頁面
   function watchBulkLoad() {
     window.addEventListener('message', onBulkLoadMsg);
     try { window.postMessage({ __pmz: 'rateReplay' }, location.origin); } catch (_) { /* 忽略 */ }
-    panel.addEventListener('pointerenter', () => { panelHover = true; });
-    panel.addEventListener('pointerleave', () => {
-      panelHover = false;
-      if (!state.bulkDirty) return;
-      state.bulkDirty = false;
-      if (state.open && state.tab === 'bulk') render();
-    });
     document.addEventListener('visibilitychange', () => schedulePump(0));
     window.addEventListener('pagehide', () => {
       clearTimeout(bulkTimer);
@@ -2341,7 +2311,6 @@
       });
       box.appendChild(btn);
     }
-    if (state.bulkDirty) box.appendChild(el('span', 'pmz-bulk-load-hover', tr('sb.bulk.load.hover')));
     box.title = bulkQuotaTitle();
   }
 
@@ -2356,7 +2325,6 @@
     bar.appendChild(iconBtn('refresh', tr('sb.bulk.refresh'), () => {
       pruneBulk();
       state.bulkMsg = null;
-      state.bulkDirty = false;
       // 自動載入放棄過(找不到官網那一端、重試用完)的話,重新整理就再試一次
       Object.assign(state.bulkAuto, { retries: 0, rpcFails: 0 });
       if (state.bulkAuto.phase === 'unavailable') state.bulkAuto.phase = 'idle';
