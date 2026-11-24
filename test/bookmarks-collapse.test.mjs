@@ -38,3 +38,14 @@ test('K3 全部收合只動傳入的資料夾', () => {
   assert.strictEqual(a.collapsed, false);
   assert.strictEqual(b.collapsed, false);
 });
+
+test('K4 父層收合時看不到的子資料夾不算展開', () => {
+  // 父收合、子從沒收合過:畫面上全是收合的,鈕應該是「全部展開」
+  const folders = [
+    { id: 'p', parentId: null, collapsed: true, bookmarks: [] },
+    { id: 'c', parentId: 'p', bookmarks: [] },
+  ];
+  assert.strictEqual(call('anyShownExpanded', folders), false);
+  folders[0].collapsed = false;
+  assert.strictEqual(call('anyShownExpanded', folders), true);
+});

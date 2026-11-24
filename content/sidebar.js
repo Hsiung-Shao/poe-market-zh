@@ -1865,7 +1865,7 @@
     top.appendChild(addBtn);
     top.appendChild(actionBtn(tr('sb.folder.newShort'), tr('sb.folder.newButton'), () => addFolder(null)));
     const shown = visibleFolders();
-    const expanded = M.anyExpanded(shown);
+    const expanded = M.anyShownExpanded(shown);
     const foldBtn = iconBtn(expanded ? 'foldAll' : 'unfoldAll', tr(expanded ? 'sb.folder.collapseAll' : 'sb.folder.expandAll'), () => {
       M.setAllCollapsed(shown, expanded);
       persist();
@@ -2482,7 +2482,8 @@
           list.appendChild(item);
         }
         // 合併密語:只在有 2 件以上可密語時出現(即時買斷的沒有密語)
-        const league = M.leagueFromHref(location.href);
+        // 台服的官方密語是中文,這裡的英文模板不適用 → 台服不提供
+        const league = IS_TW ? null : M.leagueFromHref(location.href);
         const whisper = league ? globalThis.pmzBulk.mergedWhisper(g, league) : null;
         if (whisper) {
           const n = g.items.filter((x) => x.whisper).length;
