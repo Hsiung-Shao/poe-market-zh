@@ -1204,3 +1204,20 @@ html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline
 }
 .pmz-link:hover { border-color: #c9a66b; color: #ffe8b8; background: #2a241c; }
 .pmz-link:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }
+
+/* ── 大量賣家:同通貨小計、複製密語、結果列小標(2026-11-25)── */
+.pmz-bulk-totals { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
+.pmz-bulk-list .pmz-act.pmz-bulk-whisper { margin: 4px 0 2px; }
+/* 小標以結果列為定位基準(與 .pmz-wiki-links 相同),放左上角 */
+.resultset .row .pmz-seller-badge {
+  position: absolute; left: 8px; top: 8px; z-index: 1;
+  padding: 1px 6px;
+  background: #211b14;
+  border: 1px solid #8a6d3b;
+  border-radius: 3px;
+  color: #debe84;
+  font: 600 11px/1.5 "Segoe UI", "Microsoft JhengHei", sans-serif;
+  cursor: pointer;
+}
+.resultset .row .pmz-seller-badge:hover { border-color: #debe84; color: #ffe8b8; background: #2a241c; }
+.resultset .row .pmz-seller-badge:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }

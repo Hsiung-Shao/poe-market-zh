@@ -8,13 +8,16 @@
 //
 // 價格**不彙總**:同一賣家的標價常是不同通貨(chaos / divine 混著),加總要換匯率,
 // 換錯比不換更糟 —— 每筆照官方 JSON 原樣列出。
+// 2026-11-25 使用者要看「誰總共要多少」:加同通貨小計(subtotals),仍然不換匯。
 //
 // 以 UMD 形式輸出:content script(isolated world)掛全域 pmzBulk;
 // tools/verify-bulk.mjs 以 node:vm 載入這同一份出貨檔驗證,不另寫一份實作。
 (function (root) {
   'use strict';
 
-  const MIN_GROUP = 2; // 一個賣家至少幾筆才成組
+  const MIN_GROUP = 2; // 一個賣家至少幾筆才成組(預設)
+  // 使用者可選的門檻(settings.bulkMin);其他值(舊設定、手改的備份檔)一律當 2
+  const normMin = (v) => (v === 3 || v === 5 ? v : MIN_GROUP);
 
   const str = (v) => (typeof v === 'string' ? v : '');
 
@@ -29,17 +32,49 @@
       typeLine: str(item.typeLine).trim(),
       price,
       online: !!e.listing?.account?.online,
+      whisper: !!str(e.listing?.whisper), // 即時買斷的上架沒有密語
+      char: str(e.listing?.account?.lastCharacterName),
     };
   }
 
   // 排序用的物品名:傳奇 / 稀有有自己的名字,其餘看基底
   const sortName = (x) => x.name || x.typeLine;
 
-  // entries: [{ id, item, listing }] → [{ seller, online, items: [...] }]
+  // 同一種通貨的標價合計(不換匯:見檔頭)。沒標價的不計;四捨五入到小數 4 位去掉浮點尾數(0.1 + 0.2)
+  function subtotals(items) {
+    const sum = new Map();
+    for (const x of items) {
+      const n = Number(x.price?.amount);
+      if (x.price && Number.isFinite(n)) sum.set(x.price.currency, (sum.get(x.price.currency) ?? 0) + n);
+    }
+    return [...sum].map(([currency, amount]) => ({ currency, amount: Math.round(amount * 1e4) / 1e4 }));
+  }
+
+  const labelOf = (x) => (x.name && x.typeLine && x.name !== x.typeLine ? `${x.name} ${x.typeLine}` : (x.name || x.typeLine));
+
+  // 一組裡「可密語」的物品合成一則訊息,使用者自己貼到遊戲;不足 2 件或沒有角色名 → null(不顯示那顆鈕)
+  // shortcut: 不管遊戲聊天的字數上限,件數很多時可能被截斷;有人遇到再分段。
+  function mergedWhisper(group, league) {
+    const items = (group?.items ?? []).filter((x) => x.whisper);
+    const char = items.find((x) => x.char)?.char;
+    if (items.length < 2 || !char) return null;
+    const parts = items.map((x) => (x.price ? `${labelOf(x)} listed for ${x.price.amount} ${x.price.currency}` : labelOf(x)));
+    return `@${char} Hi, I would like to buy your ${parts.join(', ')} in ${league}`;
+  }
+
+  // 結果列小標用:id → 該賣家成組的件數
+  function sellerCounts(groups) {
+    const out = new Map();
+    for (const g of groups ?? []) for (const x of g.items) out.set(x.id, g.items.length);
+    return out;
+  }
+
+  // entries: [{ id, item, listing }] → [{ seller, online, items: [...], totals: [{ currency, amount }] }]
   //   · 鍵 = listing.account.name(缺就略過那一筆)
-  //   · ≥ 2 筆才成組;組依筆數降冪、同筆數依賣家名
+  //   · ≥ min 筆才成組(normMin);組依筆數降冪、同筆數依賣家名
   //   · 組內依物品名排序;同一個 id 重複出現只算一次
-  function groupBySeller(entries) {
+  function groupBySeller(entries, min) {
+    const least = normMin(min);
     const groups = new Map();
     const seen = new Set();
     for (const e of Array.isArray(entries) ? entries : []) {
@@ -53,9 +88,9 @@
     }
     const out = [];
     for (const [seller, items] of groups) {
-      if (items.length < MIN_GROUP) continue;
+      if (items.length < least) continue;
       items.sort((a, b) => sortName(a).localeCompare(sortName(b)));
-      out.push({ seller, online: items.some((x) => x.online), items });
+      out.push({ seller, online: items.some((x) => x.online), items, totals: subtotals(items) });
     }
     out.sort((a, b) => b.items.length - a.items.length || a.seller.localeCompare(b.seller));
     return out;
@@ -183,7 +218,7 @@
     return keep('loading', Math.max(gap, 0) + TIMING.gapSlack);
   }
 
-  const api = { MIN_GROUP, groupBySeller, LOAD_TARGETS, normLoad, parseRate, reserveOf, loadWait, stepCap, planStep, TIMING, afterStep };
+  const api = { MIN_GROUP, normMin, groupBySeller, subtotals, labelOf, mergedWhisper, sellerCounts, LOAD_TARGETS, normLoad, parseRate, reserveOf, loadWait, stepCap, planStep, TIMING, afterStep };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.pmzBulk = api;
 })(globalThis);
