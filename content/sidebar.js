@@ -312,6 +312,12 @@
     location.href = M.buildTradeUrl(location.origin, bm, league);
   }
 
+  // 在新分頁開啟(中鍵 / Ctrl + 點)。
+  // shortcut: 不記 PENDING_KEY(sessionStorage 不跨分頁),帶條件的書籤在新分頁不會寫回正式編號;有人嫌慢再改用 storage 傳遞。
+  function openBookmarkNewTab(bm) {
+    window.open(M.buildTradeUrl(location.origin, bm, leagueFor(bm)), '_blank', 'noopener');
+  }
+
   function adoptSearchId() {
     let pending = null;
     try {
@@ -845,6 +851,9 @@
     bag: 'M6 7h12l1 14H5zM9 7V5a3 3 0 0 1 6 0v2',
     // 拖曳把手:兩排三點(點的粗細由 .pmz-grip 的 stroke-width 決定)
     grip: 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
+    // 全部收合:上下兩個箭頭朝中間;全部展開:朝外
+    foldAll: 'M7 4l5 5 5-5M7 20l5-5 5 5',
+    unfoldAll: 'M7 9l5-5 5 5M7 15l5 5 5-5',
   };
 
   function svgIcon(name, extraClass) {
@@ -1475,11 +1484,24 @@
 
   // 整塊可點:點在自己有動作的子元素上不算,剛拖完的那一下也不算;
   // 點把手也不算(想拖卻沒拖動就放開,不該打開書籤或收合資料夾)
-  function onActivate(node, handler) {
+  // newTab(選用):中鍵或 Ctrl / ⌘ + 點時改呼叫它(書籤:在新分頁開啟)
+  function onActivate(node, handler, newTab) {
+    const skip = (e) => Date.now() - dragEndedAt < CLICK_GUARD_MS
+      || e.target.closest(INTERACTIVE) || e.target.closest('.pmz-grip');
     node.addEventListener('click', (e) => {
-      if (Date.now() - dragEndedAt < CLICK_GUARD_MS) return;
-      if (e.target.closest(INTERACTIVE) || e.target.closest('.pmz-grip')) return;
-      handler(e);
+      if (skip(e)) return;
+      if (newTab && M.isNewTabClick(e)) newTab(e);
+      else handler(e);
+    });
+    if (!newTab) return;
+    // 中鍵不發 click,發 auxclick;mousedown 要擋,否則瀏覽器先進入「自動捲動」
+    node.addEventListener('mousedown', (e) => {
+      if (e.button === 1 && !skip(e)) e.preventDefault();
+    });
+    node.addEventListener('auxclick', (e) => {
+      if (e.button !== 1 || skip(e)) return;
+      e.preventDefault();
+      newTab(e);
     });
   }
 
@@ -1620,7 +1642,8 @@
       moveBookmark(ctx, hit.folderId, hit.beforeId ?? null, hit.afterId ?? null);
     }, 'bookmark', bookmarkDragPreview(item, !!bm.pinned));
     // 整塊都能點開搜尋(按鈕自己會擋掉冒泡,剛拖完的那一下也不算)
-    onActivate(item, () => openBookmark(bm));
+    onActivate(item, () => openBookmark(bm), () => openBookmarkNewTab(bm));
+    item.title = tr('sb.bm.openTip');
     // 兩行:上面整行給名稱(側邊欄窄,名稱不該和按鈕搶寬度),下面一行放操作鈕
     const nameRow = el('div', 'pmz-item-top');
     nameRow.appendChild(gripHandle(tr('sb.bm.dragGrip')));
@@ -1826,21 +1849,29 @@
 
   function renderBookmarks(body) {
     const all = state.data.folders.flatMap((f) => f.bookmarks ?? []);
-    renderGameTabs(body, countSiteByGame(all));
-    otherScopeNote(body, all.filter((b) => !onThisSite(b)).length, 'sb.bm.otherScope');
+    // 頂部一列(使用者 2026-11-25:原本三列太佔位置):遊戲分頁 + 加書籤 + 新資料夾 + 全部收合
+    const top = el('div', 'pmz-bm-top');
+    renderGameTabs(top, countSiteByGame(all));
     const cur = currentSearch();
-    const addBtn = el('button', 'pmz-primary', cur ? tr('sb.bm.addCurrent') : tr('sb.bm.addDisabled'));
-    addBtn.disabled = !cur;
-    addBtn.addEventListener('click', () => {
+    const addBtn = actionBtn(tr('sb.bm.addShort'), cur ? tr('sb.bm.addTip') : tr('sb.bm.addDisabled'), () => {
       state.addFormOpen = !state.addFormOpen;
       render();
     });
-    body.appendChild(addBtn);
+    addBtn.disabled = !cur;
+    top.appendChild(addBtn);
+    top.appendChild(actionBtn(tr('sb.folder.newShort'), tr('sb.folder.newButton'), () => addFolder(null)));
+    const folders = visibleFolders();
+    const expanded = M.anyExpanded(folders);
+    const foldBtn = iconBtn(expanded ? 'foldAll' : 'unfoldAll', tr(expanded ? 'sb.folder.collapseAll' : 'sb.folder.expandAll'), () => {
+      M.setAllCollapsed(folders, expanded);
+      persist();
+      render();
+    });
+    foldBtn.disabled = !folders.length;
+    top.appendChild(foldBtn);
+    body.appendChild(top);
+    otherScopeNote(body, all.filter((b) => !onThisSite(b)).length, 'sb.bm.otherScope');
     if (state.addFormOpen && cur) body.appendChild(buildAddForm(cur));
-
-    const newFolderBtn = el('button', 'pmz-secondary', tr('sb.folder.newButton'));
-    newFolderBtn.addEventListener('click', () => addFolder(null));
-    body.appendChild(newFolderBtn);
 
     if (state.dataMsg) {
       body.appendChild(el('div', state.dataMsg.ok ? 'pmz-ok' : 'pmz-error', state.dataMsg.text));
@@ -1852,7 +1883,7 @@
     }
 
     // 走訪序:第一層照順序,子資料夾緊跟在父後面(父收合時整包收起);只列目前分頁那一款
-    const shown = visibleFolders();
+    const shown = folders;
     if (!shown.length) {
       body.appendChild(el('div', 'pmz-empty', tr('sb.bm.noneForGame', { game: state.gameTab === 'Poe2' ? 'PoE2' : 'PoE1' })));
       return;
