@@ -110,3 +110,11 @@ test('G12 觸發類詞綴的鍵與數字位置正確', () => {
       '當你發射非觸發型技能的箭矢，消耗 1 顆虛空能量球，觸發等級 # 的虛無疾射',
   });
 });
+
+// 3.30 把瓦爾征服者 Ahuana 改名 Mazcotl,交易站詞綴清單還是舊名 → 只能靠內建字典以文字對上
+test('G13 輝煌的虛榮新征服者 Mazcotl 有整句譯文', () => {
+  checkAll(D.statMap, {
+    'Bathed in the blood of # sacrificed in the name of Mazcotl\nPassives in radius are Conquered by the Vaal':
+      '浸泡在以瑪茲科特爾之名獻祭的 # 條生命中\n範圍內的天賦臣服於瓦爾',
+  });
+});
