@@ -2016,7 +2016,11 @@
     if (state.open && state.tab === 'bulk') render();
     schedulePump(0); // 新的一批到了:看看要不要再載下一批
     paintSellerBadges();
-    setTimeout(paintSellerBadges, 500); // JSON 剛到時官網多半還沒把列畫出來(與 result-links 同一招)
+    // JSON 剛到時官網可能還沒把列畫出來(名單只收畫面上的列),稍後補畫一次;最後一批沒有「下一批」可以順帶補上
+    setTimeout(() => {
+      if (state.open && state.tab === 'bulk') render();
+      else paintSellerBadges(); // render 結尾會畫小標
+    }, 500);
   }
 
   // 依 id 找結果列(id 是官方的 64 位十六進位,仍走 CSS.escape 以防萬一)
