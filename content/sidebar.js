@@ -2494,15 +2494,18 @@
           const nm = el('span', 'pmz-item-name', label);
           nm.title = label;
           top.appendChild(nm);
-          top.appendChild(bulkPrice(x));
-          item.appendChild(top);
+          const main = el('div', 'pmz-bulk-main');
+          main.appendChild(top);
           const acts = el('div', 'pmz-item-acts');
           acts.appendChild(iconBtn('locate', tr('sb.bulk.find'), () => { locateRow(x.id); }));
-          // 購買用文字鈕(使用者 2026-10-05:只有袋子圖示看不出是購買),定位維持圖示
+          acts.appendChild(bulkPrice(x));
+          main.appendChild(acts);
+          item.appendChild(main);
+          // 購買用文字鈕(使用者 2026-10-05:只有袋子圖示看不出是購買),定位維持圖示;
+          // 2026-11-28 使用者嫌太小:移到右側放大
           const buy = actionBtn(tr('sb.bulk.buyLabel'), tr('sb.bulk.buy'), () => buyRow(x.id, g.seller));
           buy.classList.add('pmz-bulk-buy');
-          acts.appendChild(buy);
-          item.appendChild(acts);
+          item.appendChild(buy);
           list.appendChild(item);
         }
         // 合併密語:只在有 2 件以上可密語時出現(即時買斷的沒有密語)
