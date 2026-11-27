@@ -36,7 +36,12 @@
     'Critical Strike Chance': '暴擊率', 'Attacks per Second': '每秒攻擊次數',
     'Cast Time': '施放時間', 'Cooldown Time': '冷卻時間', Cost: '消耗', Reservation: '保留',
   };
-  if (!/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '')) Object.assign(EXACT, POE1_PROPS);
+  // 珠寶的限制與範圍(clientstrings JewelItemLimit / JewelRadius* / *JewelLimit)
+  Object.assign(POE1_PROPS, { 'Limited to': '僅限', Radius: '範圍', '1 Historic': '1 威宏史觀', '1 Survival': '1 存活' });
+  // 大小值是一般英文單字,只在「範圍」那一行裡換
+  const RADIUS = { Small: '小', Medium: '中', Large: '大', 'Very Large': '非常大', Massive: '巨大', Variable: '可變的' };
+  const IS_POE1 = !/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '');
+  if (IS_POE1) Object.assign(EXACT, POE1_PROPS);
   const UNITS = { second: '秒', minute: '分鐘', hour: '小時', day: '天', week: '週', month: '個月', year: '年' };
   const PHRASES = { yesterday: '昨天', 'last week': '上週', 'last month': '上個月', 'last year': '去年', 'just now': '剛剛' };
   const PATTERNS = [
@@ -79,7 +84,9 @@
     const raw = node.nodeValue;
     const text = raw?.trim();
     if (!text) return;
-    const zh = translateText(text); // 先比對(便宜),對上了才查祖先
+    let zh = translateText(text); // 先比對(便宜),對上了才查祖先
+    if (zh == null && IS_POE1 && Object.hasOwn(RADIUS, text)
+      && /^\s*(Radius|範圍)\s*:/.test(node.parentElement?.closest?.('.item-property')?.textContent ?? '')) zh = RADIUS[text];
     if (zh == null || skipped(node)) return;
     const at = raw.indexOf(text);
     node.nodeValue = raw.slice(0, at) + zh + raw.slice(at + text.length);

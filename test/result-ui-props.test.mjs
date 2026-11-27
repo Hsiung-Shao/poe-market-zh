@@ -42,3 +42,34 @@ test('P4 不是屬性名的文字回 null', () => {
   assert.equal(t('Area Level: 83'), null);
   assert.equal(t('Vaal Regalia'), null);
 });
+
+// 以實機的拆開節點模擬:<div class="item-property"><span>Radius</span>: <span>Large</span></div>
+function swap(pathname, text, propText) {
+  const sandbox = { location: { pathname }, localStorage: { getItem: () => 'zh' }, document: {} };
+  vm.runInNewContext(SRC, sandbox, { filename: 'content/result-ui.js' });
+  const parentElement = { closest: (sel) => (sel === '.item-property' && propText ? { textContent: propText } : null) };
+  const node = { nodeType: 3, nodeValue: text, parentElement };
+  sandbox.__pmzResultUi.applyTo(node);
+  return node.nodeValue;
+}
+
+test('P5 珠寶的限制與範圍標籤翻成中文', () => {
+  const t = load('/trade/search/Standard');
+  assert.equal(t('Limited to'), '僅限');
+  assert.equal(t('Radius'), '範圍');
+  assert.equal(t('1 Historic'), '1 威宏史觀');
+});
+
+test('P6 範圍屬性的大小值翻成中文', () => {
+  for (const [en, zh] of [['Small', '小'], ['Medium', '中'], ['Large', '大'], ['Very Large', '非常大'], ['Massive', '巨大'], ['Variable', '可變的']]) {
+    assert.equal(swap('/trade/search/Standard', en, `範圍: ${en}`), zh);
+    assert.equal(swap('/trade/search/Standard', en, `Radius: ${en}`), zh);
+  }
+});
+
+test('P7 範圍屬性以外的同字不動,PoE2 不套用', () => {
+  assert.equal(swap('/trade/search/Standard', 'Large', null), 'Large');
+  assert.equal(swap('/trade/search/Standard', 'Medium', '品質: Medium'), 'Medium');
+  assert.equal(swap('/trade2/search/poe2/Standard', 'Large', 'Radius: Large'), 'Large');
+  assert.equal(load('/trade2/search/poe2/Standard')('Limited to'), null);
+});
