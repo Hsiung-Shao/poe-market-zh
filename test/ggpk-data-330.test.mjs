@@ -118,3 +118,12 @@ test('G13 輝煌的虛榮新征服者 Mazcotl 有整句譯文', () => {
       '浸泡在以瑪茲科特爾之名獻祭的 # 條生命中\n範圍內的天賦臣服於瓦爾',
   });
 });
+
+test('G14 3.30.0d 的新譯文與改名詞綴查得到', () => {
+  assert.strictEqual(D.meta.game_version, '3.30.0.4');
+  checkAll(D.statMap, {
+    'Socketed Gems deal #% more damage per Socketed Skill Gem': '每鑲嵌一顆技能寶石，插槽中的寶石即造成#%更多傷害',
+    "Kurgal's Gasp": '柯戈之攫',
+  });
+  assert.strictEqual(D.modNames["Kurgal's Gasp"], '柯戈之攫');
+});
