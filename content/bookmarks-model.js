@@ -319,6 +319,16 @@
   }
 
   // 資料夾自己的書籤數 +(第一層時)子資料夾的書籤數
+  // 書籤的「在新分頁開啟」:中鍵,或按著 Ctrl / ⌘ 點
+  const isNewTabClick = (e) => !!e && (e.button === 1 || e.ctrlKey === true || e.metaKey === true);
+  // 「全部收合 / 展開」鈕:有任何一個展開 → 按下是收合
+  const anyExpanded = (folders) => folders.some((f) => f.collapsed !== true);
+  // 只看畫面上真的畫出來的:父層收合時子層不畫,子層自己展開著也不算(否則要白按一次)
+  const anyShownExpanded = (folders) => anyExpanded(orderedFolders(folders, { skipCollapsed: true }).map((e) => e.folder));
+  function setAllCollapsed(folders, collapsed) {
+    for (const f of folders) f.collapsed = collapsed === true;
+  }
+
   function folderTotal(folders, folder) {
     const own = folder?.bookmarks?.length ?? 0;
     if (folder?.parentId) return own;
@@ -1032,6 +1042,10 @@
     defaultName,
     siteOf,
     resolveLeague,
+    isNewTabClick,
+    anyExpanded,
+    anyShownExpanded,
+    setAllCollapsed,
     buildTradeUrl,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

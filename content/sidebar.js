@@ -86,6 +86,7 @@
     bulkExpand: true,
     // 大量賣家分頁開著時自動載入到前幾筆:0 = 關、50、100(使用者 2026-10-07 要求;讀取一律過 pmzBulk.normLoad)
     bulkLoad: 50,
+    bulkMin: 2, // 大量賣家:一個賣家至少幾筆才列出(2 / 3 / 5)
     // 結果列 poedb / wiki 快捷鈕(預設關;只掛傳奇與寶石、只掛國際服;content/result-links.js 讀同一個鍵)
     resultLinks: false,
     // ⚠ 兩款的聯盟名不同(PoE1「Allflame」/ PoE2「Runes of Aldur」),**一定要分開存**
@@ -152,7 +153,6 @@
     //   phase:idle / loading / first / busy / waiting / done / full / cap / stopped / noRate / policy / live / none / unavailable
     //   (各自的意思見 pumpBulkLoad 一節與 pmzBulk.planStep)
     bulkAuto: { phase: 'idle', epoch: null, loaded: 0, total: 0, steps: 0, retries: 0, rpcFails: 0, stopped: false, until: 0, rate: null, rateSeq: 0, lastFireAt: 0, lastRespAt: 0 },
-    bulkDirty: false, // 自動載入中滑鼠停在面板上 → 新資料先不重排名單,離開面板再畫
   };
 
   // 介面語言:改 PMZ_I18N 的語言 + 重填外殼文字(rail / 標頭 / 分頁列)。
@@ -311,6 +311,13 @@
       } catch (_) { /* 無痕或配額問題:頂多下次還是慢一點 */ }
     }
     location.href = M.buildTradeUrl(location.origin, bm, league);
+  }
+
+  // 在新分頁開啟(中鍵 / Ctrl + 點)。
+  // shortcut: 不記 PENDING_KEY(sessionStorage 不跨分頁),帶條件的書籤在新分頁不會寫回正式編號;有人嫌慢再改用 storage 傳遞。
+  function openBookmarkNewTab(bm) {
+    const url = M.buildTradeUrl(location.origin, bm, leagueFor(bm));
+    window.open(url, '_blank', 'noopener');
   }
 
   function adoptSearchId() {
@@ -846,6 +853,9 @@
     bag: 'M6 7h12l1 14H5zM9 7V5a3 3 0 0 1 6 0v2',
     // 拖曳把手:兩排三點(點的粗細由 .pmz-grip 的 stroke-width 決定)
     grip: 'M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01',
+    // 全部收合:上下兩個箭頭朝中間;全部展開:朝外
+    foldAll: 'M7 4l5 5 5-5M7 20l5-5 5 5',
+    unfoldAll: 'M7 9l5-5 5 5M7 15l5 5 5-5',
   };
 
   function svgIcon(name, extraClass) {
@@ -1523,6 +1533,19 @@
       handler(e);
     });
   }
+  // 中鍵:不發 click,發 auxclick;mousedown 要擋,否則瀏覽器先進入「自動捲動」。排除規則與 onActivate 相同
+  function onMiddleClick(node, handler) {
+    const skip = (e) => e.button !== 1 || Date.now() - dragEndedAt < CLICK_GUARD_MS
+      || e.target.closest(INTERACTIVE) || e.target.closest('.pmz-grip');
+    node.addEventListener('mousedown', (e) => {
+      if (!skip(e)) e.preventDefault();
+    });
+    node.addEventListener('auxclick', (e) => {
+      if (skip(e)) return;
+      e.preventDefault();
+      handler(e);
+    });
+  }
 
   // ── 書籤分頁 ──
   function addFolder(parentId) {
@@ -1661,7 +1684,10 @@
       moveBookmark(ctx, hit.folderId, hit.beforeId ?? null, hit.afterId ?? null);
     }, 'bookmark', bookmarkDragPreview(item, !!bm.pinned));
     // 整塊都能點開搜尋(按鈕自己會擋掉冒泡,剛拖完的那一下也不算)
-    onActivate(item, () => openBookmark(bm));
+    // Ctrl / ⌘ + 點、中鍵 → 新分頁(使用者 2026-11-25)
+    onActivate(item, (e) => (M.isNewTabClick(e) ? openBookmarkNewTab(bm) : openBookmark(bm)));
+    onMiddleClick(item, () => openBookmarkNewTab(bm));
+    item.title = tr('sb.bm.openTip');
     // 兩行:上面整行給名稱(側邊欄窄,名稱不該和按鈕搶寬度),下面一行放操作鈕
     const nameRow = el('div', 'pmz-item-top');
     nameRow.appendChild(gripHandle(tr('sb.bm.dragGrip')));
@@ -1878,21 +1904,29 @@
 
   function renderBookmarks(body) {
     const all = state.data.folders.flatMap((f) => f.bookmarks ?? []);
-    renderGameTabs(body, countSiteByGame(all));
-    otherScopeNote(body, all.filter((b) => !onThisSite(b)).length, 'sb.bm.otherScope');
+    // 頂部一列(使用者 2026-11-25:原本三列太佔位置):遊戲分頁 + 加書籤 + 新資料夾 + 全部收合
+    const top = el('div', 'pmz-bm-top');
+    renderGameTabs(top, countSiteByGame(all));
     const cur = currentSearch();
-    const addBtn = el('button', 'pmz-primary', cur ? tr('sb.bm.addCurrent') : tr('sb.bm.addDisabled'));
-    addBtn.disabled = !cur;
-    addBtn.addEventListener('click', () => {
+    const addBtn = actionBtn(tr('sb.bm.addShort'), cur ? tr('sb.bm.addTip') : tr('sb.bm.addDisabled'), () => {
       state.addFormOpen = !state.addFormOpen;
       render();
     });
-    body.appendChild(addBtn);
+    addBtn.disabled = !cur;
+    top.appendChild(addBtn);
+    top.appendChild(actionBtn(tr('sb.folder.newShort'), tr('sb.folder.newButton'), () => addFolder(null)));
+    const shown = visibleFolders();
+    const expanded = M.anyShownExpanded(shown);
+    const foldBtn = iconBtn(expanded ? 'foldAll' : 'unfoldAll', tr(expanded ? 'sb.folder.collapseAll' : 'sb.folder.expandAll'), () => {
+      M.setAllCollapsed(shown, expanded);
+      persist();
+      render();
+    });
+    foldBtn.disabled = !shown.length;
+    top.appendChild(foldBtn);
+    body.appendChild(top);
+    otherScopeNote(body, all.filter((b) => !onThisSite(b)).length, 'sb.bm.otherScope');
     if (state.addFormOpen && cur) body.appendChild(buildAddForm(cur));
-
-    const newFolderBtn = el('button', 'pmz-secondary', tr('sb.folder.newButton'));
-    newFolderBtn.addEventListener('click', () => addFolder(null));
-    body.appendChild(newFolderBtn);
 
     if (state.dataMsg) {
       body.appendChild(el('div', state.dataMsg.ok ? 'pmz-ok' : 'pmz-error', state.dataMsg.text));
@@ -1904,7 +1938,6 @@
     }
 
     // 走訪序:第一層照順序,子資料夾緊跟在父後面(父收合時整包收起);只列目前分頁那一款
-    const shown = visibleFolders();
     if (!shown.length) {
       body.appendChild(el('div', 'pmz-empty', tr('sb.bm.noneForGame', { game: state.gameTab === 'Poe2' ? 'PoE2' : 'PoE1' })));
       return;
@@ -2013,7 +2046,6 @@
   function resetBulk() {
     state.bulkFlipped.clear();
     state.bulkMsg = null;
-    state.bulkDirty = false;
     // 自動載入:步數、重試、429 停手都跟著這次搜尋重來(額度不重來 —— rate 是官方回報的,與搜尋無關)
     Object.assign(state.bulkAuto, { phase: 'idle', epoch: null, steps: 0, retries: 0, rpcFails: 0, stopped: false });
     pruneBulk();
@@ -2031,17 +2063,16 @@
     }
     if (state.bulk.size > BULK_MAX) pruneBulk();
     // ⚠ 資料到了才 render(同步),render 裡不可再非同步 append(CLAUDE.md「render 是清空再重畫」)
-    // 自動載入中且滑鼠停在面板上:名單先不重排 —— 分組依筆數排序,游標下的「購買」可能換成別的賣家。
-    //   記 dirty、狀態列提示,滑鼠離開面板或載入告一段落再畫(watchBulkLoad / onBulkStepDone)。
-    if (state.open && state.tab === 'bulk') {
-      if (bulkHoldList()) {
-        state.bulkDirty = true;
-        paintBulkStatus();
-      } else {
-        render();
-      }
-    }
+    // 2026-11-25 使用者要求載入中即時更新:拿掉 10-07「滑鼠在面板上先不重排」——
+    //   按「前 50 筆」時滑鼠必在面板上,整段載入名單都不動,看起來像沒同步。
+    if (state.open && state.tab === 'bulk') render();
     schedulePump(0); // 新的一批到了:看看要不要再載下一批
+    paintSellerBadges();
+    // JSON 剛到時官網可能還沒把列畫出來(名單只收畫面上的列),稍後補畫一次;最後一批沒有「下一批」可以順帶補上
+    setTimeout(() => {
+      if (state.open && state.tab === 'bulk') render();
+      else paintSellerBadges(); // render 結尾會畫小標
+    }, 500);
   }
 
   // 依 id 找結果列(id 是官方的 64 位十六進位,仍走 CSS.escape 以防萬一)
@@ -2082,6 +2113,7 @@
   const fmtPrice = (p) => (p ? `${p.amount} × ${p.currency}` : '—');
 
   // 價格:數量 × 通貨圖示(圖從該結果列官方價格格複製網址,不另外請求資料);取不到圖退回文字
+  // 小計也用它:傳 { id: 該通貨第一筆的 id(借那一列的圖), price: 合計 }
   function bulkPrice(x) {
     const box = el('span', 'pmz-bulk-price');
     const src = x.price && bulkRow(x.id)?.querySelector(BULK_SEL.currencyImg)?.src; // .src = 已解析的絕對網址
@@ -2099,6 +2131,68 @@
     return box;
   }
 
+  // 合併密語寫進剪貼簿,結果顯示在那一組底下(放在 renderBulk 外:render 本身必須同步)
+  function copyWhisper(seller, text, n) {
+    const say = (ok) => {
+      state.bulkMsg = { seller, text: tr(ok ? 'sb.bulk.whisperDone' : 'sb.bulk.whisperFail', { n }) };
+      render();
+    };
+    navigator.clipboard.writeText(text).then(() => say(true), () => say(false));
+  }
+
+  // ── 結果列小標「同賣家 N 件」(2026-11-25)──
+  // 不必開側邊欄就看得出哪個賣家有多件;按一下 → 大量賣家分頁展開並捲到那一組。
+  // 掛在 .left(與 content/result-links.js 的 W / Db 同一個耦合點);每次都重算全部列 —— 官網重用列節點時不留舊數字。
+  const BADGE_CLASS = 'pmz-seller-badge';
+  const sellerOfRow = (id) => state.bulk.get(id)?.listing?.account?.name ?? '';
+  function showSeller(seller) {
+    if (!seller) return;
+    // 讓那一組是展開的(見 renderBulk 的 collapsed 算法)
+    if (state.settings.bulkExpand !== false) state.bulkFlipped.delete(seller);
+    else state.bulkFlipped.add(seller);
+    showTab('bulk');
+    const sec = [...panel.querySelectorAll('.pmz-bulk-group')].find((n) => n.dataset.pmzSeller === seller);
+    try { sec?.scrollIntoView({ block: 'start' }); } catch (_) { /* 舊瀏覽器 */ }
+  }
+  function paintSellerBadges() {
+    const rows = [...document.querySelectorAll(BULK_SEL.row)];
+    let counts = new Map();
+    if (state.settings.bulkSellers === true && globalThis.pmzBulk) {
+      const entries = [];
+      for (const r of rows) {
+        const v = state.bulk.get(r.dataset.id);
+        if (v) entries.push({ id: r.dataset.id, item: v.item, listing: v.listing });
+      }
+      counts = pmzBulk.sellerCounts(pmzBulk.groupBySeller(entries, state.settings.bulkMin));
+    }
+    for (const row of rows) {
+      const n = counts.get(row.dataset.id);
+      let badge = row.querySelector(`.${BADGE_CLASS}`);
+      if (!n) {
+        badge?.remove();
+        continue;
+      }
+      if (!badge) {
+        const cell = row.querySelector('.left');
+        if (!cell) continue;
+        badge = el('button', BADGE_CLASS);
+        badge.type = 'button';
+        badge.addEventListener('click', (e) => {
+          // 不讓官網把這一下當成點到結果列
+          e.preventDefault();
+          e.stopPropagation();
+          showSeller(sellerOfRow(row.dataset.id));
+        });
+        cell.appendChild(badge);
+      }
+      const text = tr('sb.bulk.badge', { n });
+      if (badge.textContent !== text) { // 沒變就不寫,免得白白觸發別支腳本的觀察器
+        badge.textContent = text;
+        badge.title = tr('sb.bulk.badgeTip', { n });
+      }
+    }
+  }
+
   // ── 大量賣家:自動載入(2026-10-07)──
   // 分頁開著時,替使用者把目前搜尋往下載入到前 settings.bulkLoad 筆。每一步 = 請 page/mod-filter.js
   // 按一次官網的「載入下一批」(10 筆、1 次 fetch);要不要按由官方限流標頭決定(pmzBulk.loadWait)。
@@ -2110,13 +2204,11 @@
   //     真的收到 429 → 這次搜尋停手,等使用者按「繼續」:收到 429 代表估計已失準,自動接續可能連吃懲罰。
   //   · phase 只變狀態列(paintBulkStatus 就地改字),不整頁重畫。
   //   · 節奏常數與「回覆之後怎麼走」都在 pmzBulk(TIMING / afterStep),verify-bulk 用限流模擬器整套跑過。
-  const BULK_LOADING = new Set(['idle', 'loading', 'first', 'busy', 'waiting']);
   let bulkTimer = null;
   let bulkReq = null; // 在飛的詢問 { id, fire, wait, gap, timer }
   let bulkAgain = false; // 詢問在飛時又有觸發 → 回覆後再跑一次
   let bulkReqSeq = 0;
   let bulkStatusEl = null; // renderBulk 畫的狀態列節點
-  let panelHover = false;
 
   function bulkTarget() {
     return globalThis.pmzBulk ? globalThis.pmzBulk.normLoad(state.settings.bulkLoad) : 0;
@@ -2125,10 +2217,6 @@
   function bulkActive() {
     return state.open && state.tab === 'bulk' && state.settings.bulkSellers === true && bulkTarget() > 0
       && document.visibilityState === 'visible' && !globalThis.__pmzTour?.isActive?.();
-  }
-
-  function bulkHoldList() {
-    return panelHover && BULK_LOADING.has(state.bulkAuto.phase) && bulkTarget() > 0;
   }
 
   function schedulePump(ms) {
@@ -2201,14 +2289,6 @@
       next = 0;
     }
     if (next >= 0) schedulePump(next);
-    // 載入告一段落、或滑鼠已不在面板上:把先前延後的名單更新補上
-    if (state.bulkDirty && !bulkHoldList()) {
-      state.bulkDirty = false;
-      if (state.open && state.tab === 'bulk') {
-        render();
-        return;
-      }
-    }
     paintBulkStatus();
   }
 
@@ -2232,17 +2312,10 @@
     else if (d?.t === 'pmz:resultsStepDone') onBulkStepDone(d);
   }
 
-  // init 時掛一次:訊息、滑鼠在不在面板上、分頁前景 / 背景、離開頁面
+  // init 時掛一次:訊息、分頁前景 / 背景、離開頁面
   function watchBulkLoad() {
     window.addEventListener('message', onBulkLoadMsg);
     try { window.postMessage({ __pmz: 'rateReplay' }, location.origin); } catch (_) { /* 忽略 */ }
-    panel.addEventListener('pointerenter', () => { panelHover = true; });
-    panel.addEventListener('pointerleave', () => {
-      panelHover = false;
-      if (!state.bulkDirty) return;
-      state.bulkDirty = false;
-      if (state.open && state.tab === 'bulk') render();
-    });
     document.addEventListener('visibilitychange', () => schedulePump(0));
     window.addEventListener('pagehide', () => {
       clearTimeout(bulkTimer);
@@ -2294,7 +2367,6 @@
       });
       box.appendChild(btn);
     }
-    if (state.bulkDirty) box.appendChild(el('span', 'pmz-bulk-load-hover', tr('sb.bulk.load.hover')));
     box.title = bulkQuotaTitle();
   }
 
@@ -2302,14 +2374,13 @@
     const ids = bulkDomIds();
     const entries = [];
     for (const [id, v] of state.bulk) if (ids.has(id)) entries.push({ id, item: v.item, listing: v.listing });
-    const groups = globalThis.pmzBulk?.groupBySeller(entries) ?? [];
+    const groups = globalThis.pmzBulk?.groupBySeller(entries, state.settings.bulkMin) ?? [];
 
     const bar = el('div', 'pmz-bulk-bar');
     bar.appendChild(el('span', 'pmz-bulk-summary', tr('sb.bulk.summary', { n: groups.length, total: entries.length })));
     bar.appendChild(iconBtn('refresh', tr('sb.bulk.refresh'), () => {
       pruneBulk();
       state.bulkMsg = null;
-      state.bulkDirty = false;
       // 自動載入放棄過(找不到官網那一端、重試用完)的話,重新整理就再試一次
       Object.assign(state.bulkAuto, { retries: 0, rpcFails: 0 });
       if (state.bulkAuto.phase === 'unavailable') state.bulkAuto.phase = 'idle';
@@ -2337,6 +2408,24 @@
     }
     loadPref.appendChild(loadSeg);
     body.appendChild(loadPref);
+    // 至少幾筆才列出(畫在早退之前:門檻調高到沒有分組時還要調得回來)
+    const minNow = globalThis.pmzBulk ? globalThis.pmzBulk.normMin(state.settings.bulkMin) : 2;
+    const minPref = el('div', 'pmz-bulk-pref');
+    minPref.appendChild(el('span', 'pmz-bulk-pref-label', tr('sb.bulk.minLabel')));
+    const minSeg = el('div', 'pmz-seg');
+    for (const val of [2, 3, 5]) {
+      const btn = el('button', 'pmz-seg-btn', tr('sb.bulk.min', { n: val }));
+      btn.type = 'button';
+      if (minNow === val) btn.classList.add('pmz-seg-active');
+      btn.addEventListener('click', () => {
+        state.settings.bulkMin = val;
+        persistSettings();
+        render();
+      });
+      minSeg.appendChild(btn);
+    }
+    minPref.appendChild(minSeg);
+    body.appendChild(minPref);
     bulkStatusEl = el('div', 'pmz-bulk-load');
     body.appendChild(bulkStatusEl);
     paintBulkStatus();
@@ -2372,6 +2461,7 @@
       // 預設展開時:點過的收合;預設收合時:點過的展開
       const collapsed = expandByDefault === state.bulkFlipped.has(g.seller);
       const sec = el('section', 'pmz-bulk-group');
+      sec.dataset.pmzSeller = g.seller; // showSeller 靠它找這一組
       const head = el('button', 'pmz-bulk-head');
       head.type = 'button';
       head.setAttribute('aria-expanded', String(!collapsed));
@@ -2380,6 +2470,13 @@
       if (g.online) name.classList.add('pmz-bulk-online');
       head.appendChild(name);
       head.appendChild(el('span', 'pmz-bulk-count', tr('sb.bulk.count', { n: g.items.length })));
+      // 同通貨小計(不換匯);圖示借該通貨第一筆的那一列
+      if (g.totals.length) {
+        const totals = el('span', 'pmz-bulk-totals');
+        totals.title = tr('sb.bulk.totalTip');
+        for (const t of g.totals) totals.appendChild(bulkPrice({ id: g.items.find((x) => x.price?.currency === t.currency)?.id, price: t }));
+        head.appendChild(totals);
+      }
       head.addEventListener('click', () => {
         if (state.bulkFlipped.has(g.seller)) state.bulkFlipped.delete(g.seller);
         else state.bulkFlipped.add(g.seller);
@@ -2407,6 +2504,16 @@
           acts.appendChild(buy);
           item.appendChild(acts);
           list.appendChild(item);
+        }
+        // 合併密語:只在有 2 件以上可密語時出現(即時買斷的沒有密語)
+        // 台服的官方密語是中文,這裡的英文模板不適用 → 台服不提供
+        const league = IS_TW ? null : M.leagueFromHref(location.href);
+        const whisper = league ? globalThis.pmzBulk.mergedWhisper(g, league) : null;
+        if (whisper) {
+          const n = g.items.filter((x) => x.whisper).length;
+          const copy = actionBtn(tr('sb.bulk.whisper'), tr('sb.bulk.whisperTip', { n }), () => copyWhisper(g.seller, whisper, n));
+          copy.classList.add('pmz-bulk-whisper');
+          list.appendChild(copy);
         }
         sec.appendChild(list);
       }
@@ -3713,6 +3820,7 @@
     else if (state.tab === 'prices') renderPrices(body);
     else if (state.tab === 'bulk') renderBulk(body);
     else renderSettings(body);
+    paintSellerBadges(); // 門檻、功能開關改了都會走到這裡
   }
 
   // ── 開頁自動把狀態設為「即刻購買」 ──

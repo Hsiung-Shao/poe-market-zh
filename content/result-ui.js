@@ -25,6 +25,18 @@
     Requires: '需求',
     Level: '等級',
   };
+  // 物品卡的屬性名稱(2026-11-24):實機同樣是拆開的節點 <span>Area Level</span>: <span>83</span>。
+  // 譯名取自遊戲檔 clientstrings 的 ItemDisplay*(GGPK 3.30.0);只收 PoE1 —— PoE2 的用字沒有對過。
+  // ⚠ Area Level 在遊戲檔有兩種譯法(史記 / 海圖「區域等級」、劫盜契約「地區等級」),畫面上分不出來,一律用前者。
+  const POE1_PROPS = {
+    'Area Level': '區域等級', 'Map Tier': '地圖階級', 'Item Quantity': '物品數量', 'Item Rarity': '物品稀有度',
+    'Monster Pack Size': '怪物群大小', Quality: '品質', 'Stack Size': '堆疊數量',
+    Armour: '護甲', 'Evasion Rating': '閃避值', 'Energy Shield': '能量護盾', Ward: '保護', 'Chance to Block': '格擋率',
+    'Physical Damage': '物理傷害', 'Elemental Damage': '元素傷害', 'Chaos Damage': '混沌傷害',
+    'Critical Strike Chance': '暴擊率', 'Attacks per Second': '每秒攻擊次數',
+    'Cast Time': '施放時間', 'Cooldown Time': '冷卻時間', Cost: '消耗', Reservation: '保留',
+  };
+  if (!/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '')) Object.assign(EXACT, POE1_PROPS);
   const UNITS = { second: '秒', minute: '分鐘', hour: '小時', day: '天', week: '週', month: '個月', year: '年' };
   const PHRASES = { yesterday: '昨天', 'last week': '上週', 'last month': '上個月', 'last year': '去年', 'just now': '剛剛' };
   const PATTERNS = [
