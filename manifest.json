@@ -36,6 +36,7 @@
       "resources": [
         "data/icons.json",
         "icons/folder/*.png",
+        "icons/folder/poe2/*.webp",
         "icons/48.png"
       ],
       "matches": [

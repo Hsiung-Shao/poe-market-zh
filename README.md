@@ -75,6 +75,12 @@ ItemVisualIdentity 讀出(繁中名稱取 GGPK 繁中語系),同一張圖只收�
 側邊欄只顯示第一格。選擇器頂端有搜尋框(中英文、分區名都能搜,空白分隔多個關鍵字)。
 資料夾標題的圖示 32px、選擇器按鈕 48px。「符號」列只留 📁;舊書籤已存的其他符號與圖照常顯示。
 
+PoE2 同樣收 **全部裝備基底 516 張圖**(1,551 個基底,同一張圖只收一次,代表名取掉落等級最低的基底),
+分 12 區(分區 id `PoE2-單手武器` 等,PoE2 頁才顯示):單手武器、雙手武器、箭袋、盾牌(含輕盾、法器)、
+頭盔、胸甲、手套、鞋子、飾品、珠寶、聖物、藥劑與護符。清單與 DDS 圖從本機 PoE2 GGPK 的
+BaseItemTypes / ItemVisualIdentity 讀出;PoE2 的圖在官方 CDN 上取不到,所以轉成 64px webp 隨擴充出貨
+(`icons/folder/poe2/*.webp`,約 2.2 MB),藥劑已裁成第一格,不用 `#f3`。
+
 ### 從 Better PathOfExile Trading 匯入書籤
 
 設定分頁「選擇備份 / 書籤檔…」直接選它的「匯出備份」文字檔(.txt)即可,會先攤開內容再選要加入哪一款;把單一資料夾的匯出碼貼進 PoE Trade Extension 那個框也會自動辨認。它的書籤沒有聯盟,開啟時用當前聯盟;封存段的資料夾會加「(封存)」並收合;圖示:PoE2 的 35 張(通貨與昇華職業)原樣對上,PoE1 只對得到通貨,其餘用預設。
@@ -269,4 +275,4 @@ node tools/verify-build.mjs          # 官方 API 對接與翻譯產出(需網�
 
 ## 圖示來源
 
-`icons/folder/poe2-*.png`(35 張 PoE2 通貨與昇華職業圖示)取自 [Better PathOfExile Trading](https://github.com/exile-center/better-trading)(MIT);圖像本身為 Grinding Gear Games 所有,依 fan content 慣例使用。名稱依本機 PoE2 遊戲檔的官方繁中(`Witchhunter`=女巫獵人 等),`符文`/`精髓` 兩個類別名以物品名中的共同字尾為準。
+`icons/folder/poe2-*.png`(35 張 PoE2 通貨與昇華職業圖示)取自 [Better PathOfExile Trading](https://github.com/exile-center/better-trading)(MIT);圖像本身為 Grinding Gear Games 所有,依 fan content 慣例使用。名稱依本機 PoE2 遊戲檔的官方繁中(`Witchhunter`=女巫獵人 等),`符文`/`精髓` 兩個類別名以物品名中的共同字尾為準。`icons/folder/poe2/*.webp`(516 張 PoE2 裝備基底圖)由本機遊戲檔自抽轉檔,圖像同樣為 Grinding Gear Games 所有。

@@ -1050,10 +1050,14 @@
     return el('span', className, icon || M.DEFAULT_ICON);
   }
 
-  // 圖示分區依目前頁面的遊戲過濾(使用者 2026-09-08 裁定):PoE2 頁只給「PoE2」分區,
-  // PoE1 頁只給其餘分區。分區 id 是語言無關鍵('PoE2'),不看 label。
+  // 圖示分區依目前頁面的遊戲過濾(使用者 2026-09-08 裁定):PoE2 頁只給 PoE2 分區
+  // (「PoE2」通貨與昇華 + 「PoE2-頭盔」等裝備區),PoE1 頁只給其餘分區。
+  // 分區 id 是語言無關鍵,不看 label。
+  function isPoe2Section(s) {
+    return typeof s?.id === 'string' && (s.id === 'PoE2' || s.id.startsWith('PoE2-'));
+  }
   function iconSectionsForGame() {
-    return (state.iconList ?? []).filter((s) => (s?.id === 'PoE2') === IS_POE2);
+    return (state.iconList ?? []).filter((s) => isPoe2Section(s) === IS_POE2);
   }
 
   // 圖示選擇器:遊戲圖像分區(通貨/碎片/精髓…)+ emoji 備援列
