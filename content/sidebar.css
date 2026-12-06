@@ -404,11 +404,12 @@
 
 /* 書籤資料夾(仿參考介面的資料夾標題列)
    資料夾與書籤刻意長得不一樣(使用者 2026-12-06:一眼看出哪個是資料夾、哪個是書籤;不開放自訂顏色):
-   使用者給的參考圖:資料夾 = 鋼藍實心標題列 + 淺藍框;書籤 = 古銅實心塊(見檔尾 .pmz-bm)。
-   冷色(藍)對暖色(棕)、兩者都是實心底,不靠細線也分得出來。 */
+   參考圖只取「兩種實心底、明暗差很大」的作法,顏色照擴充本身的暗棕 + 金色風格:
+   資料夾 = 亮的金銅實心標題列 + 金框(像遊戲面板的銘牌);書籤 = 深色皮革實心塊(見檔尾 .pmz-bm)。
+   一亮一暗、一個有金框一個沒有,不靠細線也分得出來。 */
 .pmz-folder {
   margin: 10px 0;
-  border: 1px solid #4d7097;
+  border: 1px solid #8a6a2f;
   border-radius: 5px;
   overflow: hidden;
 }
@@ -418,16 +419,19 @@
   gap: 8px;
   padding: 9px 10px;
   cursor: pointer;
-  background: #1f3a58;
+  background: linear-gradient(180deg, #6b5027 0%, #4f3a1c 100%);
+  border-bottom: 1px solid #8a6a2f;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 184, 0.18);
 }
-.pmz-folder-head:hover { background: #28496d; }
-.pmz-folder-head .pmz-caret { color: #a9c3df; }
-.pmz-folder-head .pmz-iconact { color: #a9c3df; }
-.pmz-folder-head .pmz-iconact:hover { background: #33587f; color: #ffffff; }
+.pmz-folder-head:hover { background: linear-gradient(180deg, #7a5c2e 0%, #5b4322 100%); }
+.pmz-folder-head .pmz-caret { color: #ffe8b8; }
+.pmz-folder-head .pmz-iconact { color: #e9c77e; }
+.pmz-folder-head .pmz-iconact:hover { background: rgba(0, 0, 0, 0.3); color: #ffe8b8; }
 .pmz-caret { width: 14px; color: #a99a7c; font-size: 12px; }
 .pmz-folder-name {
   flex: 1;
-  color: #eef4fb;
+  color: #ffe8b8;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
   font-size: 14px;
   font-variant: small-caps;
   letter-spacing: 0.6px;
@@ -438,12 +442,12 @@
 }
 .pmz-folder-count {
   font-size: 11px;
-  color: #cfe0f2;
-  background: rgba(0, 0, 0, 0.35);
+  color: #ffe8b8;
+  background: rgba(0, 0, 0, 0.4);
   border-radius: 9px;
   padding: 1px 8px;
 }
-.pmz-folder-body { padding: 4px 8px 8px; background: #15130f; }
+.pmz-folder-body { padding: 4px 8px 8px; background: #14100c; }
 .pmz-folder-save {
   width: 100%;
   margin-top: 6px;
@@ -748,7 +752,8 @@ img.pmz-price-icon { width: 26px; height: 26px; object-fit: contain; flex-shrink
   border-left-width: 2px;
   padding-left: 4px;
 }
-.pmz-folder-child .pmz-folder-head { font-size: 13px; }
+.pmz-folder-child .pmz-folder-head { font-size: 13px; background: linear-gradient(180deg, #57421f 0%, #3f2f17 100%); }
+.pmz-folder-child .pmz-folder-head:hover { background: linear-gradient(180deg, #654c25 0%, #4a371b 100%); }
 
 /* ── 匯入 PoE Trade Extension 匯出碼 ── */
 .pmz-textarea {
@@ -1359,15 +1364,15 @@ html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline
 .resultset .row .pmz-seller-badge:hover { border-color: #debe84; color: #ffe8b8; background: #2a241c; }
 .resultset .row .pmz-seller-badge:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }
 
-/* ── 書籤的固定樣式(2026-12-06,使用者參考圖):古銅實心塊 + 書籤圖示,與鋼藍的資料夾標題列對比 ──
+/* ── 書籤的固定樣式(2026-12-06):深色皮革實心塊 + 書籤圖示,與金銅亮色的資料夾標題列對比 ──
    只套在書籤(.pmz-bm),歷史 / 物價也用 .pmz-item,維持原樣。 */
-.pmz-item.pmz-bm { background: #5a4630; border-color: #6f5a3f; }
-.pmz-item.pmz-bm:hover { background: #6a5339; border-color: #c9a66b; }
-.pmz-item.pmz-bm .pmz-item-name { color: #f6ead2; font-variant: small-caps; letter-spacing: 0.3px; }
-.pmz-item.pmz-bm .pmz-iconact, .pmz-item.pmz-bm .pmz-grip { color: #d6c29c; }
-.pmz-item.pmz-bm .pmz-iconact:hover { background: #7a6243; color: #ffffff; }
-.pmz-item.pmz-bm .pmz-iconact.pmz-on, .pmz-item.pmz-bm .pmz-pinned-mark { color: #ffe08a; }
-.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #ecd7a8; fill: #ecd7a8; fill-opacity: 0.3; }
+.pmz-item.pmz-bm { background: #2b231a; border-color: #3d3226; }
+.pmz-item.pmz-bm:hover { background: #352b1f; border-color: #c9a66b; }
+.pmz-item.pmz-bm .pmz-item-name { color: #e4d9c0; }
+.pmz-item.pmz-bm .pmz-iconact, .pmz-item.pmz-bm .pmz-grip { color: #8a7f68; }
+.pmz-item.pmz-bm .pmz-iconact:hover { background: #4a3f2f; color: #ffe8b8; }
+.pmz-item.pmz-bm .pmz-iconact.pmz-on, .pmz-item.pmz-bm .pmz-pinned-mark { color: #e9c77e; }
+.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #a99a7c; fill: #a99a7c; fill-opacity: 0.25; }
 
 /* ── 功能導覽 2026-12-06:第一步選語言、步驟裡的「試試看」開關(content/tour.js)── */
 .pmz-tour-langs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
