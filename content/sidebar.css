@@ -406,13 +406,14 @@
    資料夾與書籤刻意長得不一樣(使用者 2026-12-06:一眼看出哪個是資料夾、哪個是書籤;不開放自訂顏色):
    極簡單色(使用者 2026-12-06 選 M1「層次」;金銅 + 石板藍那版被嫌與底色不搭):
    只用面板本身的暖黑棕階,不加別的色相。資料夾標題列 = 比底色亮一階的實心面(#2e261c),
-   書籤 = 暗一階的實心塊(#1f1a14,見檔尾 .pmz-bm);金色只留在資料夾名稱字色。 */
+   書籤 = 暗一階的實心塊(#1f1a14,見檔尾 .pmz-bm);金色只留在資料夾名稱字色。
+   2026-12-06 使用者要資料夾再亮一點:資料夾內部 #2e261c、標題列 #3a3024,書籤在裡面是暗方塊。 */
 .pmz-folder {
   margin: 10px 0;
-  border: 1px solid #2a241c;
+  border: 1px solid #3d3226;
   border-radius: 5px;
   overflow: hidden;
-  background: #17130e;
+  background: #2e261c;
 }
 .pmz-folder-head {
   display: flex;
@@ -420,13 +421,13 @@
   gap: 8px;
   padding: 9px 10px;
   cursor: pointer;
-  background: #2e261c;
-  border-bottom: 1px solid #3d3226;
+  background: #3a3024;
+  border-bottom: 1px solid #4a3f2f;
 }
-.pmz-folder-head:hover { background: #33291d; }
+.pmz-folder-head:hover { background: #40352a; }
 .pmz-folder-head .pmz-caret { color: #8a7f68; }
 .pmz-folder-head .pmz-iconact { color: #8a7f68; }
-.pmz-folder-head .pmz-iconact:hover { background: #3d3226; color: #ffe8b8; }
+.pmz-folder-head .pmz-iconact:hover { background: #4a3f2f; color: #ffe8b8; }
 .pmz-caret { width: 14px; color: #a99a7c; font-size: 12px; }
 .pmz-folder-name {
   flex: 1;
@@ -445,14 +446,14 @@
   border-radius: 9px;
   padding: 1px 8px;
 }
-.pmz-folder-body { padding: 4px 8px 8px; background: #17130e; }
+.pmz-folder-body { padding: 4px 8px 8px; background: #2e261c; }
 .pmz-folder-save {
   width: 100%;
   margin-top: 6px;
   padding: 8px 0;
   background: transparent;
   color: #7a6f5a;
-  border: 1px dashed #3d3226;
+  border: 1px dashed #4a3f2f;
   border-radius: 4px;
   cursor: pointer;
   font-size: 12px;
@@ -750,8 +751,8 @@ img.pmz-price-icon { width: 26px; height: 26px; object-fit: contain; flex-shrink
   border-left-width: 2px;
   padding-left: 4px;
 }
-.pmz-folder-child .pmz-folder-head { font-size: 13px; background: #28211a; }
-.pmz-folder-child .pmz-folder-head:hover { background: #2e261c; }
+.pmz-folder-child .pmz-folder-head { font-size: 13px; background: #352c21; }
+.pmz-folder-child .pmz-folder-head:hover { background: #3a3024; }
 
 /* ── 匯入 PoE Trade Extension 匯出碼 ── */
 .pmz-textarea {
