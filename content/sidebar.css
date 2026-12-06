@@ -1054,7 +1054,7 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 
 /* 階級面板(點「≈T▾」開,掛在 document.body;使用者 2026-10-09 要求像 poedb 一階一列,T 大的在上)。
    2026-12-06 重新設計(使用者要求):配色改成與側邊欄同一套暗金;頂端黏著標題、說明與欄名;
-   前三階的 T 上色(T1 最亮);每列多一條數值條(上限 / 家族最高值)看出階與階差多少;
+   前三階的 T 上色(T1 最亮);家族之間裝備類別不同時,頂端一排裝備類別頁籤,一次只看一類(數值條試過、使用者裁定多餘);
    目前選的那階左邊綠條 + ✓;↑↓ / Enter 可用鍵盤選。原生 select 仍疊在「≈T▾」上當值的來源。 */
 .pmz-tier-pick-panel {
   position: fixed;
@@ -1084,7 +1084,7 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 }
 .pmz-tier-pick-panel-close:hover { color: #ffe8b8; border-color: #4a3f2f; background: #2a241c; }
 .pmz-tier-pick-panel-hint { padding: 0 12px 8px; font-size: 12px; color: #a99a7c; }
-/* 欄名與每一列用同一組欄寬:T 44 | 名稱 120 | 等級 40 | 範圍(剩下)| 數值條 72 */
+/* 欄名與每一列用同一組欄寬:T 44 | 名稱 120 | 等級 40 | 範圍(剩下) */
 .pmz-tier-pick-panel-cols,
 .pmz-tier-pick-panel-row { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
 .pmz-tier-pick-panel-cols { min-height: 26px; border-top: 1px solid #33291d; font-size: 11px; color: #8a7f68; letter-spacing: .4px; }
@@ -1092,7 +1092,6 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 .pmz-tier-pick-panel-col-name, .pmz-tier-pick-panel-name { flex: 0 0 120px; min-width: 0; }
 .pmz-tier-pick-panel-col-lvl, .pmz-tier-pick-panel-lvl { flex: 0 0 40px; text-align: right; }
 .pmz-tier-pick-panel-col-text, .pmz-tier-pick-panel-text { flex: 1; min-width: 0; }
-.pmz-tier-pick-panel-cols::after { content: ""; flex: 0 0 72px; }
 .pmz-tier-pick-panel-group {
   padding: 10px 12px 4px;
   color: #c9a66b;
@@ -1112,7 +1111,6 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 .pmz-tier-pick-panel-row.pmz-tier-pick-panel-cur { outline: 1px solid #6b5530; outline-offset: -1px; }
 .pmz-tier-pick-panel-row.pmz-tier-pick-panel-on { background: #1c2618; border-left-color: #7fd67f; }
 .pmz-tier-pick-panel-row.pmz-tier-pick-panel-on::after { content: "✓"; position: absolute; right: 12px; color: #7fd67f; font-weight: 700; }
-.pmz-tier-pick-panel-row.pmz-tier-pick-panel-on .pmz-tier-pick-panel-bar { margin-right: 18px; flex-basis: 54px; }
 /* 「不指定」:淡色的一列,和階級列分開 */
 .pmz-tier-pick-panel-none-row { min-height: 32px; border-bottom: 1px solid #33291d; }
 .pmz-tier-pick-panel-none { color: #8a7f68; }
@@ -1138,12 +1136,20 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 .pmz-tier-pick-panel-en { font-size: 11px; color: #7a6f5a; }
 .pmz-tier-pick-panel-lvl { color: #8a7f68; font-variant-numeric: tabular-nums; }
 .pmz-tier-pick-panel-text { color: #ffe8b8; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pmz-tier-pick-panel-bar { flex: 0 0 72px; height: 6px; border-radius: 3px; background: #2a241c; overflow: hidden; }
-.pmz-tier-pick-panel-fill { display: block; height: 100%; border-radius: 3px; background: #6b5530; }
-.pmz-tier-pick-panel-r1 .pmz-tier-pick-panel-fill { background: #e9c77e; }
-.pmz-tier-pick-panel-r2 .pmz-tier-pick-panel-fill { background: #c9a66b; }
-.pmz-tier-pick-panel-r3 .pmz-tier-pick-panel-fill { background: #a2834f; }
-.pmz-tier-pick-panel-on .pmz-tier-pick-panel-fill { background: #7fd67f; }
+.pmz-tier-pick-panel [hidden] { display: none !important; }
+/* 裝備類別頁籤(家族之間類別不同才有) */
+.pmz-tier-pick-panel-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
+.pmz-tier-pick-panel-tab {
+  padding: 3px 10px;
+  border: 1px solid #4a3f2f;
+  border-radius: 12px;
+  background: #1a1510;
+  color: #a99a7c;
+  font: 12px/18px "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+  cursor: pointer;
+}
+.pmz-tier-pick-panel-tab:hover { border-color: #c9a66b; color: #ffe8b8; }
+.pmz-tier-pick-panel-tab.pmz-tier-pick-panel-tab-on { background: #c9a66b; border-color: #c9a66b; color: #14100c; font-weight: 600; }
 
 /* ── 功能導覽(content/tour.js)──
    整組 append 到 document.body(不進 .pmz-body:render() 會清空它)。z-index 高於 rail(9999)、

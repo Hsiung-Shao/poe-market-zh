@@ -250,6 +250,7 @@
   // 數值欄只顯示區間(使用者同日裁定):不把 # 換進篩選標題 —— 局部詞綴的雙語標題有巢狀括號,硬湊容易錯。
   const PANEL = `${CTRL}-panel`;
   let openPanel = null; // { el, ctrl }
+  const lastCat = new Map(); // stat id → 上次在面板看的裝備類別(只放記憶體)
 
   // 面板標題列:篩選列標題的純文字(只用於顯示)。實站(2026-10-09 e2e):
   //   <div class="filter-title"><i class="mutate-type …">隨機屬性</i> <span>+# 最大生命 (+# to maximum Life)</span></div>
@@ -298,7 +299,8 @@
   const onDocKey = (e) => {
     if (!openPanel) return;
     if (e.key === 'Escape') { e.stopPropagation(); closePanel(); return; }
-    const rows = [...openPanel.el.querySelectorAll(`.${PANEL}-row`)];
+    // 只走看得見的列(切到別的裝備類別頁籤時,其他類別的列是 hidden)
+    const rows = [...openPanel.el.querySelectorAll(`.${PANEL}-row`)].filter((r) => !r.closest(`.${PANEL}-fam`)?.hidden);
     if (!rows.length) return;
     const curOf = () => rows.findIndex((r) => r.classList.contains(`${PANEL}-cur`));
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -360,7 +362,7 @@
       sel.value = value;
       sel.dispatchEvent(new Event('change'));
     };
-    const addRow = (value, cells, cls = '') => {
+    const addRow = (parent, value, cells, cls = '') => {
       const r = document.createElement('div');
       r.className = `${PANEL}-row${cls}${sel.value === value ? ` ${PANEL}-on` : ''}`;
       r.setAttribute('role', 'option');
@@ -372,10 +374,9 @@
         r.appendChild(s);
       }
       r.addEventListener('click', () => choose(value));
-      el.appendChild(r);
+      parent.appendChild(r);
     };
-    addRow('', [['none', tr('tierpick.none')]], ` ${PANEL}-none-row`);
-    const labels = familyLabels(d.fams, catNames);
+    addRow(el, '', [['none', tr('tierpick.none')]], ` ${PANEL}-none-row`);
     const hasNames = d.fams.some((f) => f.nm); // 任一家族有名稱就整個面板顯示名稱欄(欄位對齊)
     // 欄名(不是可選的列,class 刻意不同)
     const cols = document.createElement('div');
@@ -387,23 +388,24 @@
       cols.appendChild(s);
     }
     top.appendChild(cols);
+
+    // ── 依裝備分類(使用者 2026-12-06:數值條拿掉,改成依裝備類別切換)──
+    // 家族之間只要裝備類別不同(還沒選物品類別時最常見:項鍊 / 鞋子 / 手套一組、腰帶 / 頭盔一組…),
+    // 頂端放一排裝備類別頁籤,一次只看一個類別的階級表;類別相同、只差前後綴 / 變體時照舊分組列出。
+    // 列一律全部建好、切頁籤只切 hidden(選值 `家族:階` 不變,鍵盤也只走看得見的列)。
+    const catList = [];
+    for (const f of d.fams) for (const c of f.cats) if (!catList.includes(c)) catList.push(c);
+    const useTabs = d.fams.length > 1 && catList.length > 1;
+    const famBoxes = [];
     d.fams.forEach((f, fi) => {
-      if (d.fams.length > 1) {
-        const g = document.createElement('div');
-        g.className = `${PANEL}-group`;
-        g.textContent = labels[fi];
-        el.appendChild(g);
-      }
-      // 數值條:這一階的上限佔整個家族最高值的比例(一眼看出各階差多少)
-      const top1 = Math.max(...f.t.map((x) => Math.abs(tierInfo(x).hi))) || 1;
+      const box = document.createElement('div');
+      box.className = `${PANEL}-fam`;
+      const g = document.createElement('div');
+      g.className = `${PANEL}-group`;
+      box.appendChild(g);
       // T 大的在上、T1 在最下(poedb 同序)
       for (let ti = f.t.length - 1; ti >= 0; ti--) {
         const t = f.t[ti];
-        const bar = document.createElement('span');
-        const fill = document.createElement('span');
-        fill.className = `${PANEL}-fill`;
-        fill.style.width = `${Math.max(6, Math.round((Math.abs(tierInfo(t).hi) / top1) * 100))}%`;
-        bar.appendChild(fill);
         const nm = f.nm?.[ti];
         const name = [];
         if (nm) {
@@ -418,15 +420,62 @@
           }
         }
         // 前三階另外上色(T1 最亮):class 掛在列上,T 欄文字維持「T3」
-        addRow(`${fi}:${ti}`, [
+        addRow(box, `${fi}:${ti}`, [
           ['t', `T${ti + 1}`],
           ...(hasNames ? [['name', name]] : []),
           ['lvl', String(t[0])],
           ['text', tierInfo(t).range],
-          ['bar', [bar]],
         ], ti < 3 ? ` ${PANEL}-r${ti + 1}` : '');
       }
+      el.appendChild(box);
+      famBoxes.push({ f, box, g });
     });
+    // 某個類別要顯示的家族;分組標題只寫看得見的那幾組彼此不同的地方(類別已經在頁籤上)
+    const showCat = (cat) => {
+      const vis = famBoxes.filter((x) => cat == null || x.f.cats.includes(cat));
+      const labels = familyLabels(vis.map((x) => x.f), catNames);
+      for (const x of famBoxes) x.box.hidden = !vis.includes(x);
+      vis.forEach((x, i) => {
+        x.g.textContent = labels[i];
+        x.g.hidden = vis.length < 2;
+      });
+      for (const b of tabs) {
+        const on = b.dataset.cat === cat;
+        b.classList.toggle(`${PANEL}-tab-on`, on);
+        b.setAttribute('aria-selected', String(on));
+      }
+    };
+    const tabs = [];
+    if (useTabs) {
+      const bar = document.createElement('div');
+      bar.className = `${PANEL}-tabs`;
+      bar.setAttribute('role', 'tablist');
+      for (const c of catList) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `${PANEL}-tab`;
+        b.setAttribute('role', 'tab');
+        b.dataset.cat = c;
+        b.textContent = catNames[c] ?? c;
+        b.addEventListener('mousedown', (e) => e.preventDefault()); // 焦點留在 select(鍵盤選階照常)
+        b.addEventListener('click', () => {
+          lastCat.set(d.statId, c);
+          showCat(c);
+          for (const r of el.querySelectorAll(`.${PANEL}-cur`)) r.classList.remove(`${PANEL}-cur`);
+          el.scrollTop = 0;
+        });
+        bar.appendChild(b);
+        tabs.push(b);
+      }
+      top.insertBefore(bar, cols);
+    }
+    // 先開哪個類別:目前選的那一階所在的家族 > 這條上次看的類別 > 第一個
+    const picked = /^(\d+):/.exec(sel.value);
+    const pickedFam = picked ? d.fams[Number(picked[1])] : null;
+    const remembered = lastCat.get(d.statId);
+    showCat(!useTabs ? null
+      : pickedFam ? (pickedFam.cats.includes(remembered) ? remembered : pickedFam.cats[0])
+        : catList.includes(remembered) ? remembered : catList[0]);
     document.body.appendChild(el);
     openPanel = { el, ctrl };
     // 位置:先定寬度,量內容高度,再交給 placePanel(放不下就往上、兩邊都不夠就縮進視窗)
