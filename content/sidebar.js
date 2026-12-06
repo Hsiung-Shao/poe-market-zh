@@ -447,25 +447,32 @@
       [tr('sb.demo.h1'), 4], [tr('sb.demo.h2'), 25], [tr('sb.demo.h3'), 90], [tr('sb.demo.h4'), 60 * 26],
     ].map(([name, min], i) => ({ searchId: `pmzDemoH${i}`, league: DEMO_LEAGUE, type: 'search', poeVersion: POE_VER, site: SITE, name, at: now - min * 60000 }));
   }
-  // 物價:數字只是示範,不是行情(橫條上寫清楚)。名稱用英文原名,中文介面另給對照
+  // 物價:數字只是示範,不是行情(橫條上寫清楚)。名稱用英文原名,中文名沿用真的 itemMap(翻譯資料),不寫死
   const DEMO_PRICES = [
-    ['Mirror of Kalandra', 'Currency', 98000, 520, '卡蘭德的魔鏡'],
-    ['Divine Orb', 'Currency', 188, 400, '神聖石'],
-    ['Exalted Orb', 'Currency', 14, 300, '崇高石'],
-    ['Chaos Orb', 'Currency', 1, 900, '混沌石'],
-    ['Orb of Annulment', 'Currency', 4.5, 8, '剝離石'],
-    ['Awakened Sextant', 'Currency', 2.2, 200, '覺醒六分儀'],
+    ['Mirror of Kalandra', 'Currency', 98000, 520],
+    ['Divine Orb', 'Currency', 188, 400],
+    ['Exalted Orb', 'Currency', 14, 300],
+    ['Chaos Orb', 'Currency', 1, 900],
+    ['Orb of Annulment', 'Currency', 4.5, 8],
+    ['Awakened Sextant', 'Currency', 2.2, 200],
   ];
   function setDemo(on) {
     if (on && !demoSaved) {
-      demoSaved = { data: state.data, history: state.history, prices: state.prices, itemMap: state.itemMap, gameTab: state.gameTab };
+      demoSaved = { data: state.data, history: state.history, prices: state.prices, gameTab: state.gameTab };
       state.data = demoData();
       state.history = demoHistory();
       state.gameTab = POE_VER;
       state.prices = { league: DEMO_LEAGUE, list: DEMO_PRICES.map(([name, category, value, count]) => ({ name, category, value, count, ...(name === 'Mirror of Kalandra' ? { div: value / 188 } : {}) })), at: Date.now(), filter: '', openCats: new Set(['Currency']) };
-      state.itemMap = showZhNames() ? Object.fromEntries(DEMO_PRICES.map(([name, , , , zh]) => [name, zh])) : {};
+      // 中文名對照不換:真的 itemMap 就有這些通貨;還沒載過就照 loadPrices 的規則補載(English 介面不載)
+      if (!state.itemMap) {
+        state.itemMap = {};
+        if (showZhNames()) chrome.storage.local.get('itemMap').then(({ itemMap }) => {
+          state.itemMap = itemMap ?? {};
+          if (state.open && state.tab === 'prices') render();
+        });
+      }
     } else if (!on && demoSaved) {
-      Object.assign(state, { data: demoSaved.data, history: demoSaved.history, prices: demoSaved.prices, itemMap: demoSaved.itemMap, gameTab: demoSaved.gameTab });
+      Object.assign(state, { data: demoSaved.data, history: demoSaved.history, prices: demoSaved.prices, gameTab: demoSaved.gameTab });
       demoSaved = null;
     } else {
       return;

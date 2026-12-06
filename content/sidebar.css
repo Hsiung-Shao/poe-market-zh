@@ -405,8 +405,8 @@
 /* 書籤資料夾(仿參考介面的資料夾標題列)
    資料夾與書籤刻意長得不一樣(使用者 2026-12-06:一眼看出哪個是資料夾、哪個是書籤;不開放自訂顏色):
    參考圖只取「兩種實心底、明暗差很大」的作法,顏色照擴充本身的暗棕 + 金色風格:
-   資料夾 = 亮的金銅實心標題列 + 金框(像遊戲面板的銘牌);書籤 = 深色皮革實心塊(見檔尾 .pmz-bm)。
-   一亮一暗、一個有金框一個沒有,不靠細線也分得出來。 */
+   資料夾 = 亮的金銅實心標題列 + 金框(像遊戲面板的銘牌);書籤 = 深石板藍實心塊(見檔尾 .pmz-bm)。
+   一亮一暗 + 一暖一冷(使用者 2026-12-06:「做點對比色」),不靠細線也分得出來。 */
 .pmz-folder {
   margin: 10px 0;
   border: 1px solid #8a6a2f;
@@ -1173,9 +1173,8 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
   font: 13px/1.3 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal; /* 「胸甲 (Body Armour)」這類長名換行,不截成 … */
+  overflow-wrap: anywhere;
 }
 .pmz-tier-pick-panel-tab:hover { background: #2a241c; color: #ffe8b8; }
 .pmz-tier-pick-panel-tab.pmz-tier-pick-panel-tab-on { border-left-color: #c9a66b; background: #2a241c; color: #ffe8b8; font-weight: 600; }
@@ -1364,15 +1363,15 @@ html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline
 .resultset .row .pmz-seller-badge:hover { border-color: #debe84; color: #ffe8b8; background: #2a241c; }
 .resultset .row .pmz-seller-badge:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }
 
-/* ── 書籤的固定樣式(2026-12-06):深色皮革實心塊 + 書籤圖示,與金銅亮色的資料夾標題列對比 ──
+/* ── 書籤的固定樣式(2026-12-06):深石板藍實心塊 + 書籤圖示,與暖色金銅的資料夾標題列做冷暖對比 ──
    只套在書籤(.pmz-bm),歷史 / 物價也用 .pmz-item,維持原樣。 */
-.pmz-item.pmz-bm { background: #2b231a; border-color: #3d3226; }
-.pmz-item.pmz-bm:hover { background: #352b1f; border-color: #c9a66b; }
-.pmz-item.pmz-bm .pmz-item-name { color: #e4d9c0; }
-.pmz-item.pmz-bm .pmz-iconact, .pmz-item.pmz-bm .pmz-grip { color: #8a7f68; }
-.pmz-item.pmz-bm .pmz-iconact:hover { background: #4a3f2f; color: #ffe8b8; }
+.pmz-item.pmz-bm { background: #1c2430; border-color: #34445a; }
+.pmz-item.pmz-bm:hover { background: #233042; border-color: #7f9cc2; }
+.pmz-item.pmz-bm .pmz-item-name { color: #dfe7f1; }
+.pmz-item.pmz-bm .pmz-iconact, .pmz-item.pmz-bm .pmz-grip { color: #7d8ea6; }
+.pmz-item.pmz-bm .pmz-iconact:hover { background: #34445a; color: #ffffff; }
 .pmz-item.pmz-bm .pmz-iconact.pmz-on, .pmz-item.pmz-bm .pmz-pinned-mark { color: #e9c77e; }
-.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #a99a7c; fill: #a99a7c; fill-opacity: 0.25; }
+.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #8fb0d6; fill: #8fb0d6; fill-opacity: 0.3; }
 
 /* ── 功能導覽 2026-12-06:第一步選語言、步驟裡的「試試看」開關(content/tour.js)── */
 .pmz-tour-langs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
