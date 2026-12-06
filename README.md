@@ -37,10 +37,16 @@ Path of Exile 國際服交易站中文化擴充,**PoE1(`pathofexile.com/trade`)�
     開啟後改為中文下方常駐英文原文小字(僅裝備詞綴,物品名/天賦卡不受影響)
 - **側邊欄寬度可拖曳**(330.5.0 起):拖面板靠官網那一側的邊緣調整(360–900px,雙擊還原 420),官網內容跟著讓開
 - **設定只在側邊欄 ⚙**(329.5.23 起):點瀏覽器工具列的擴充圖示 = 切到(或開啟)交易站分頁並展開設定
-  (`bg/open-settings.js`,manifest 沒有 `default_popup`)。設定分六區摺疊(中文化與網站 / 側邊欄 / 結果列與篩選 /
-  聯盟與物價 / 翻譯資料 / 備份、匯入與進階),收起時只露一行狀態摘要,一次展開一區。
-  `popup/popup.html` 只剩擴充頁用途:全新安裝選語言(`?ask=lang`)與 poe.ninja / pobb.in 授權退路
-  (`?ask=ninja` / `?ask=pobbin`;`chrome.permissions.request` 要在擴充頁面點擊當下呼叫,Firefox 不能從背景直接要)
+  (`bg/open-settings.js`,manifest 沒有 `default_popup`)。設定首頁是分類清單(中文化與網站 / 側邊欄 / 外觀 /
+  結果列與篩選 / 聯盟與物價 / 翻譯資料 / 備份、匯入與進階),每列附一行目前狀態摘要,點進去是該分類的子頁;
+  首頁底部是「關於」(版本、GitHub、回報問題、Discord、個人網站、贊助、版本紀錄)。
+  `popup/popup.html` 只剩擴充頁用途:poe.ninja / pobb.in 授權退路
+  (`?ask=ninja` / `?ask=pobbin`;`chrome.permissions.request` 要在擴充頁面點擊當下呼叫,Firefox 不能從背景直接要);
+  `?ask=lang` 仍可用,但全新安裝不再開它
+- **資料夾與書籤顏色**:資料夾預設金色、書籤預設藍色(資料夾整條上色、書籤是圓點 + 淡底),
+  兩個預設在 設定 →「外觀」改,也可對單一資料夾(✎ 編輯時)或單一書籤(調色盤鈕)指定任何顏色
+- **功能導覽**:全新安裝直接開交易站,導覽第一步選介面語言(選中文會先建好中文資料再重新整理、接著導覽);
+  幾個步驟附「試試看」開關(階級標記、＋/−、階級選單、快捷鈕、偽屬性高亮、大量賣家、物價授權),切了畫面立刻變
 
 ### 物價是選用功能
 
@@ -153,7 +159,7 @@ content/  (isolated world)
 page/  (MAIN world)
   ui-strings.js          document_start:全域 __ UI 字典(純中文直接替換/純英)
   stat-search.js         下拉多關鍵字 + 模糊比對
-popup/                   擴充頁:全新安裝選語言(?ask=lang)、poe.ninja / pobb.in 授權退路(?ask=ninja / ?ask=pobbin)
+popup/                   擴充頁:poe.ninja / pobb.in 授權退路(?ask=ninja / ?ask=pobbin);?ask=lang 保留但全新安裝不再開
 data/                    內建字典(見下)+ icons.json 書籤圖示
 tools/                   開發用:gen-ggpk-data(ggpk 離線層)、verify-*(驗證腳本)
 icons/                   16/32/48/128

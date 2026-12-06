@@ -31,6 +31,14 @@
     : {});
   const siteOf = (origin) => (/(^|[/.])pathofexile\.tw(\/|:|$)/.test(String(origin ?? '')) ? 'tw' : 'intl');
   const DEFAULT_ICON = '📁';
+  // 資料夾 / 書籤的個別顏色(使用者 2026-12-06 要求):只收 #rrggbb,其他一律當作「沒設定 = 用預設」。
+  // 欄位沒設定時不寫進物件,舊版讀到也不受影響。
+  const COLOR_RE = /^#[0-9a-f]{6}$/i;
+  const normColor = (c) => (typeof c === 'string' && COLOR_RE.test(c.trim()) ? c.trim().toLowerCase() : null);
+  const colorField = (raw) => {
+    const c = normColor(raw?.color);
+    return c ? { color: c } : {};
+  };
   // 官方 search id 的字元集。3.29.3b 起官網**不再產生 10 碼短編號**,改成把整個查詢
   // gzip 之後以 **base64url** 編碼塞進網址(`H4sI…`,長度隨查詢複雜度變動),
   // 所以字元集必須含 `-` 與 `_`。
@@ -119,6 +127,7 @@
         poeVersion: GAME_VERSIONS.has(raw.poeVersion) ? raw.poeVersion : 'Poe1',
         pinned: raw.pinned === true,
         isDone: raw.isDone === true,
+        ...colorField(raw),
         createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
       };
     }
@@ -135,6 +144,7 @@
       poeVersion: GAME_VERSIONS.has(raw.poeVersion) ? raw.poeVersion : 'Poe1',
       pinned: raw.pinned === true,
       isDone: raw.isDone === true, // 只保存不顯示,免得匯入即丟資料
+      ...colorField(raw),
       createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
     };
   }
@@ -159,6 +169,7 @@
         parentId: typeof f.parentId === 'string' && f.parentId ? f.parentId : null,
         collapsed: f.collapsed === true,
         ...scopeFields(f),
+        ...colorField(f),
         bookmarks,
         _dropped: dropped.length,
       };
@@ -999,6 +1010,7 @@
   const api = {
     VERSION,
     DEFAULT_ICON,
+    normColor,
     newId,
     newFolder,
     sanitizeBookmark,

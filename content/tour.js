@@ -7,6 +7,14 @@
 //       + 側邊欄已建好(或使用者把側邊欄關了)+ 分頁在前景,然後再等約 1 秒讓頁面穩定。
 //     完成或略過(含 Esc)→ 移除 tourPending、寫 tourSeenAt;中途關分頁 → 旗標保留,下次再跑。
 //   · 手動:側邊欄 設定 → 進階 →「重新播放導覽」(sidebar.js 呼叫 __pmzTour.start),不看旗標。
+//   · 2026-12-06 重新設計(使用者要求,設計稿在 Claude Design):
+//     - **語言在導覽第一步問**,不再於安裝時另開擴充頁(background.js 全新安裝改成直接開交易站)。
+//       還沒選語言也會自動開始;選了中文而這一頁原本沒翻 → 請背景建好中文資料後重新整理頁面,
+//       tourPending 保留,重新整理後從「歡迎」接著跑(語言已選,第一步自動跳過)。
+//     - **步驟裡可以直接切設定開關**(試試看):只放「切了畫面會立刻變」的那幾個(階級標記、＋/−、階級選單、
+//       快捷鈕、偽屬性高亮、大量賣家、物價授權)。設定一律經 __pmzSidebarApi.setSetting 寫(側邊欄的
+//       state.settings 才不會之後把它蓋回去);側邊欄關掉時才直接寫 storage。這是導覽唯一會改使用者設定的地方,
+//       而且只在使用者自己按開關時。
 //   兩個鍵都是獨立 storage 鍵,不在 settings 裡(不進備份、不受 DEFAULT_SETTINGS 升級鎖約束),
 //   切 English 清中文資料時也不清(bg/translation.js purgeChineseData 的清單沒有它們)。
 //
@@ -198,13 +206,12 @@
   // ── 側邊欄裡的錨點 ──
   const panelQuery = (env, sel) => env.nodes?.panel?.querySelector(sel) ?? null;
   const settingRows = (env) => MOD_SETTING_KEYS.map((k) => panelQuery(env, `[${SETTING_ATTR}="${k}"]`)).filter(Boolean);
-  // 設定分頁的一個區塊 = 標題到下一個區塊標題之前的所有兄弟
+  // 設定分頁的一個區塊(2026-12-06 起是子頁):返回列 + 掛 data-pmz-section 的內容卡
   function sectionNodes(env, id) {
-    const title = panelQuery(env, `[${SECTION_ATTR}="${id}"]`);
-    if (!title) return [];
-    const out = [title];
-    for (let n = title.nextElementSibling; n && !n.hasAttribute(SECTION_ATTR); n = n.nextElementSibling) out.push(n);
-    return out;
+    const box = panelQuery(env, `[${SECTION_ATTR}="${id}"]`);
+    if (!box) return [];
+    const bar = box.previousElementSibling;
+    return bar?.classList?.contains('pmz-subbar') ? [bar, box] : [box];
   }
   const scrollTo = (node, block) => {
     try { node?.scrollIntoView({ block, behavior: 'auto' }); } catch (_) { /* 舊瀏覽器 */ }
@@ -216,12 +223,16 @@
   // body(ctx, demo):段落陣列;miss:錨點不在畫面上時的補充說明鍵;page:錨點在官網頁面上(要捲進畫面);
   // demo:這一步需要的篩選區示範 { panel, dropdown, filter }(沒寫 = 都不要,離開時還原)
   const on = (v) => v !== false; // 設定鍵讀法與各功能相同:只有明確 false 才是關
+  // 「試試看」開關:key = settings 鍵;strict = 預設關的鍵(只有明確 true 才算開);kind 'ninja' = poe.ninja 授權
+  const T = (key, strict = false) => ({ key, strict });
   const sidebarTab = (tab) => ({
     when: (c) => c.sidebar,
     prepare: (env) => { env.api.showTab(tab); },
     anchor: (env) => [env.nodes?.railBtn(tab), env.nodes?.panel],
   });
   const STEPS = [
+    // 介面語言(全新安裝還沒選;重播時也給,可以順便換)。沒有錨點,卡片置中
+    { id: 'lang', when: (c) => !c.langChosen || c.replay === true, lang: true },
     {
       id: 'welcome',
       body: (c) => [tr('sb.tour.welcome.body'), c.site === 'tw' ? tr('sb.tour.welcome.tw') : null],
@@ -235,14 +246,24 @@
     { id: 'bookmarks', ...sidebarTab('bookmarks') },
     { id: 'history', ...sidebarTab('history') },
     // 物價只有 PoE1 國際服(bg/ninja.js 打 poe.ninja/poe1;台服拔掉)
-    { id: 'prices', ...sidebarTab('prices'), when: (c) => c.sidebar && c.game === 'poe1' && c.site === 'intl' },
-    // 大量賣家:預設關,設定開了才有這個分頁(只有明確 true 才算開,與 sidebar.js tabEnabled 相同)
-    { id: 'bulk', ...sidebarTab('bulk'), when: (c) => c.sidebar && c.settings.bulkSellers === true, miss: 'sb.tour.bulk.miss' },
+    { id: 'prices', ...sidebarTab('prices'), when: (c) => c.sidebar && c.game === 'poe1' && c.site === 'intl', toggles: [{ kind: 'ninja' }] },
+    // 大量賣家:預設關,設定開了才有這個分頁(只有明確 true 才算開,與 sidebar.js tabEnabled 相同)。
+    // 2026-12-06 起關著也介紹,卡片裡直接給開關;打開後重跑 prepare 切到那個分頁
+    {
+      id: 'bulk',
+      ...sidebarTab('bulk'),
+      when: (c) => c.sidebar,
+      // 關著時沒有這個分頁:不框(否則會框到停在別的分頁的面板),改置中說明「打開下面的開關」
+      anchor: (env) => (env.api?.hasTab?.('bulk') ? [env.nodes?.railBtn('bulk'), env.nodes?.panel] : null),
+      miss: 'sb.tour.bulk.miss',
+      toggles: [T('bulkSellers', true)],
+    },
     {
       id: 'settings',
       ...sidebarTab('settings'),
       prepare: (env) => {
         env.api.showTab('settings');
+        env.api.openSettingsSection?.(null); // 設定首頁(分類清單 + 關於)
         const body = env.nodes?.panel?.querySelector('.pmz-body');
         if (body) body.scrollTop = 0;
       },
@@ -280,6 +301,7 @@
       anchor: () => tierPickAnchor(),
       body: (c, d) => [tr('sb.tour.tierPick.body'), d?.filter && !d.filter.existing ? tr('sb.tour.tierPick.demo') : null],
       miss: 'sb.tour.tierPick.miss',
+      toggles: [T('tierPicker')],
     },
     {
       id: 'translate',
@@ -301,6 +323,7 @@
         on(c.settings.modFilterButtons) ? tr('sb.tour.tail.buttons') : null,
       ],
       miss: 'sb.tour.tail.miss',
+      toggles: [T('tierBadges'), T('modFilterButtons')],
     },
     // 上面三樣(＋/−、階級標記、階級選單)在 設定 →「結果列與篩選」的開關
     {
@@ -313,12 +336,13 @@
       },
       anchor: (env) => settingRows(env),
     },
-    { id: 'pseudo', when: (c) => on(c.settings.highlightPseudo), page: true, anchor: () => firstVisible(SEL.pseudo), miss: 'sb.tour.pseudo.miss' },
+    { id: 'pseudo', when: (c) => on(c.settings.highlightPseudo), page: true, anchor: () => firstVisible(SEL.pseudo), miss: 'sb.tour.pseudo.miss', toggles: [T('highlightPseudo')] },
     // 複製物品只有 PoE2 國際服(content/copy-item.js:台服物品 JSON 是中文,先不做)
     { id: 'copy', when: (c) => c.game === 'poe2' && c.site === 'intl', page: true, anchor: () => firstVisible(SEL.copy), miss: 'sb.tour.copy.miss' },
     // poedb / wiki 快捷鈕:只掛國際服、預設關(content/result-links.js)。鈕平時藏著(滑過那一列才出現),
     // 看得見就框鈕,否則框它所在的那一欄(官方 refresh / searchBy 那欄)
-    { id: 'links', when: (c) => c.site === 'intl' && c.settings.resultLinks === true, page: true, anchor: () => linksAnchor(), miss: 'sb.tour.links.miss' },
+    // 2026-12-06 起預設關也介紹,卡片裡直接給開關
+    { id: 'links', when: (c) => c.site === 'intl', page: true, anchor: () => linksAnchor(), miss: 'sb.tour.links.miss', toggles: [T('resultLinks', true)] },
     // pobb.in 中文化與 poe.ninja 雙語:2026-11-04 起在 設定 →「中文化與網站」(popup 拿掉了),框那一區
     {
       id: 'sites',
@@ -347,7 +371,7 @@
 
   // 依情境挑出要顯示的步驟(純函式,tools/verify-tour.mjs 直接呼叫)
   function planSteps(ctx) {
-    const c = { settings: {}, ...ctx };
+    const c = { settings: {}, langChosen: true, ...ctx };
     if (c.zhSite === undefined) c.zhSite = c.site === 'intl' && c.uiLang === 'zh' && c.translate !== false;
     return STEPS.filter((s) => !s.when || s.when(c)).map((s) => s.id);
   }
@@ -388,7 +412,9 @@
 
   async function buildCtx() {
     const got = await chrome.storage.local.get(['uiLang', 'language', 'sidebarEnabled', 'settings']);
-    const ui = I18N?.effectiveUiLang(got.uiLang, got.language) === 'en' ? 'en' : 'zh';
+    const eff = I18N?.effectiveUiLang(got.uiLang, got.language);
+    const langChosen = I18N ? I18N.isChosen(eff) : true;
+    const ui = eff === 'en' ? 'en' : 'zh';
     I18N?.setLang(ui); // 側邊欄關掉時 sidebar.js 仍會先設語言;這裡再設一次不會有差
     const api = globalThis.__pmzSidebarApi ?? null;
     const translate = (got.language ?? 'zh_tw') === 'zh_tw';
@@ -397,7 +423,9 @@
       game: GAME,
       uiLang: ui,
       translate,
-      zhSite: SITE === 'intl' && ui === 'zh' && translate, // 這一頁會不會被翻成中文
+      langChosen,
+      // 這一頁會不會被翻成中文(還沒選語言 = 背景一筆中文資料都沒建,頁面是英文)
+      zhSite: langChosen && SITE === 'intl' && ui === 'zh' && translate,
       sidebar: got.sidebarEnabled !== false && !!api,
       settings: got.settings && typeof got.settings === 'object' ? got.settings : {},
       api,
@@ -410,6 +438,7 @@
     starting = true;
     try {
       const ctx = await buildCtx();
+      ctx.replay = replay;
       if (run) return false;
       const ids = planSteps(ctx);
       const steps = ids.map((id) => STEPS.find((s) => s.id === id));
@@ -498,7 +527,7 @@
     root.append(block, spot, card);
     if (reducedMotion()) root.classList.add('pmz-tour-still');
     document.body.appendChild(root);
-    Object.assign(run, { root, block, spot, card, count, title, body, note, prev, next, skip });
+    Object.assign(run, { root, block, spot, card, count, title, body, note, keys, prev, next, skip });
 
     skip.addEventListener('click', () => end('skip'));
     prev.addEventListener('click', () => go(-1));
@@ -512,7 +541,8 @@
       if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(-1); return; }
       if (e.key === 'Tab') {
         // 焦點留在卡片裡(modal)
-        const f = [skip, prev, next].filter((b) => !b.disabled);
+        // 卡片裡所有可按的(語言鈕、試試看開關也算),依 DOM 順序
+        const f = [...card.querySelectorAll('button')].filter((b) => !b.disabled);
         const at = f.indexOf(document.activeElement);
         e.preventDefault();
         e.stopPropagation();
@@ -633,6 +663,7 @@
 
   function go(delta) {
     if (!run) return;
+    if (delta > 0 && run.steps[run.i]?.lang && !run.ctx.langChosen) return; // 還沒選語言不能往下
     const j = run.i + delta;
     if (j < 0) return;
     if (j >= run.steps.length) { end('done'); return; }
@@ -656,12 +687,15 @@
     renderBody(step);
     r.prev.disabled = i === 0;
     r.next.textContent = i === total - 1 ? tr('sb.tour.done') : tr('sb.tour.next');
+    r.next.disabled = !!step.lang && !r.ctx.langChosen;
     r.card.dataset.step = step.id;
     r.hasAnchor = null;
     if (step.page) bringIntoView(step);
     measure();
     settle();
-    try { r.next.focus({ preventScroll: true }); } catch (_) { /* 沒有 focus 選項的舊瀏覽器 */ }
+    // 語言那步還沒選:焦點放在第一個語言鈕(下一步是停用的)
+    const focusTo = (step.lang && r.next.disabled ? r.body.querySelector('.pmz-tour-lang') : null) ?? r.next;
+    try { focusTo.focus({ preventScroll: true }); } catch (_) { /* 沒有 focus 選項的舊瀏覽器 */ }
     // 篩選區示範:這一步要的裝上、不要的還原(非同步;好了之後 afterDemo 重量一次)
     queueDemo();
   }
@@ -671,6 +705,149 @@
     r.body.textContent = '';
     const paras = (step.body ? step.body(r.ctx, r.demo) : [tr(`sb.tour.${step.id}.body`)]).filter(Boolean);
     for (const p of paras) r.body.appendChild(el('div', 'pmz-tour-p', p));
+    if (step.lang) r.body.appendChild(langChoices());
+    const toggles = (step.toggles ?? []).filter((t) => t.kind !== 'ninja' || r.ctx.site === 'intl');
+    if (toggles.length) r.body.appendChild(tryBox(step, toggles));
+  }
+
+  // ── 第一步:介面語言 ──
+  // 每個語言一顆大按鈕(語言名用 endonym + 一行說明)。已選的那顆標成目前
+  function langChoices() {
+    const r = run;
+    const box = el('div', 'pmz-tour-langs');
+    const cur = r.ctx.langChosen ? r.ctx.uiLang : null;
+    for (const l of I18N?.langs?.() ?? []) {
+      const b = el('button', `pmz-tour-lang${cur === l.id ? ' pmz-tour-lang-on' : ''}`);
+      b.type = 'button';
+      b.dataset.lang = l.id;
+      b.setAttribute('aria-pressed', String(cur === l.id));
+      b.append(el('span', 'pmz-tour-lang-name', l.name), el('span', 'pmz-tour-lang-desc', tr(`sb.tour.lang.${l.id}`)));
+      b.addEventListener('click', () => pickLang(l.id).catch((err) => console.warn('[PTM] 導覽選語言失敗:', err)));
+      box.appendChild(b);
+    }
+    return box;
+  }
+
+  async function pickLang(id) {
+    const r = run;
+    if (!r || r.langBusy || !I18N?.isChosen(id)) return;
+    const info = I18N.langInfo(id);
+    const language = info.translatesSite ? 'zh_tw' : 'us';
+    const wasZh = r.ctx.zhSite;
+    const willZh = SITE === 'intl' && info.translatesSite; // 選完之後這一頁該不該是中文
+    r.langBusy = true;
+    for (const b of r.body.querySelectorAll('.pmz-tour-lang')) {
+      const hit = b.dataset.lang === id;
+      b.classList.toggle('pmz-tour-lang-on', hit);
+      b.setAttribute('aria-pressed', String(hit));
+      b.disabled = true;
+    }
+    // 與 popup / 側邊欄同一組鍵(側邊欄的 onChanged 會跟著換語言;切 English 時背景會清中文資料)
+    await chrome.storage.local.set({ uiLang: id, language });
+    I18N.setLang(I18N.normalize(id));
+    if (run !== r) return;
+    if (willZh !== wasZh) {
+      // 交易站的語言要變:中文得先建好資料;頁面在 document_start 就決定了語言,只能重新整理。
+      // tourPending 留著(重播的也補寫),重新整理後從下一步接著跑
+      r.note.hidden = false;
+      r.note.textContent = tr(willZh ? 'sb.tour.lang.building' : 'sb.tour.lang.reloading');
+      r.next.disabled = true;
+      r.prev.disabled = true;
+      measure();
+      if (willZh) {
+        const res = await chrome.runtime.sendMessage({ t: 'translation:build', game: GAME }).catch((err) => ({ ok: false, error: String(err?.message ?? err) }));
+        if (!res?.ok) console.warn('[PTM] 導覽:中文資料建置失敗,照樣重新整理:', res?.error);
+      }
+      await chrome.storage.local.set({ [STORE.pending]: true }).catch(() => {});
+      if (run !== r) return;
+      end('abort');
+      location.reload();
+      return;
+    }
+    // 語言換了但頁面不必重新整理(台服、或兩邊都是英文):依新語言重排步驟、重填字,停在語言下一步
+    const ctx = await buildCtx();
+    if (run !== r) return;
+    ctx.replay = r.replay;
+    r.ctx = ctx;
+    r.langBusy = false;
+    r.steps = planSteps(ctx).map((sid) => STEPS.find((s) => s.id === sid));
+    applyStaticText();
+    const at = r.steps.findIndex((s) => s.lang);
+    show(Math.min(at + 1, r.steps.length - 1));
+  }
+
+  // 卡片上固定的字(語言換了要重填)
+  function applyStaticText() {
+    const r = run;
+    r.card.setAttribute('aria-label', tr('sb.tour.dialog'));
+    r.keys.textContent = tr('sb.tour.keys');
+    r.skip.textContent = tr('sb.tour.skip');
+    r.prev.textContent = tr('sb.tour.prev');
+  }
+
+  // ── 試試看:步驟裡直接切設定(見檔頭)──
+  const settingOn = (t, settings) => (t.strict ? settings?.[t.key] === true : on(settings?.[t.key]));
+  async function writeSetting(key, val) {
+    const r = run;
+    const api = r?.env.api ?? null;
+    if (!api?.setSetting?.(key, val)) {
+      // 側邊欄關著:直接寫 storage(各功能的 content script 監聽 settings 即時切換)
+      const { settings } = await chrome.storage.local.get('settings');
+      await chrome.storage.local.set({ settings: { ...(settings && typeof settings === 'object' ? settings : {}), [key]: val } });
+      if (key === 'highlightPseudo') document.body.classList.toggle('pmz-hl-pseudo', val !== false);
+    }
+    if (r) r.ctx.settings = { ...r.ctx.settings, [key]: val };
+  }
+  function trySwitch(label, effect, isOn, onFlip) {
+    const row = el('div', 'pmz-tour-try-row');
+    const text = el('div', 'pmz-tour-try-text');
+    text.append(el('div', 'pmz-tour-try-label', label), el('div', 'pmz-tour-try-effect', effect));
+    const sw = el('button', `pmz-tour-switch${isOn ? ' pmz-tour-switch-on' : ''}`);
+    sw.type = 'button';
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(!!isOn));
+    sw.setAttribute('aria-label', label);
+    sw.appendChild(el('span', 'pmz-tour-knob'));
+    sw.addEventListener('click', onFlip);
+    row.append(text, sw);
+    return row;
+  }
+  function tryBox(step, toggles) {
+    const r = run;
+    const box = el('div', 'pmz-tour-try');
+    box.appendChild(el('div', 'pmz-tour-try-head', tr('sb.tour.try')));
+    const rerender = () => {
+      if (run !== r || r.steps[r.i] !== step) return;
+      try { step.prepare?.(r.env); } catch (_) { /* 切不過去就維持原樣 */ }
+      renderBody(step);
+      r.hasAnchor = null;
+      measure();
+      settle();
+    };
+    for (const t of toggles) {
+      if (t.kind === 'ninja') {
+        const isOn = r.ninja === true;
+        box.appendChild(trySwitch(tr('sb.set.ninja'), tr(isOn ? 'sb.tour.try.ninja.on' : 'sb.tour.try.ninja.off'), isOn, async () => {
+          // ⚠ 授權要在點擊當下帶手勢:sendMessage 必須是這裡第一個 await(同 sidebar.js、bg/perms.js)
+          const res = await chrome.runtime.sendMessage({ t: isOn ? 'perm:ninja-remove' : 'perm:ninja-ask' }).catch(() => null);
+          r.ninja = isOn ? res?.granted === true : (res?.direct ? res.granted === true : r.ninja);
+          r.env.api?.recheckPerms?.();
+          rerender();
+        }));
+        if (r.ninja == null) {
+          r.ninja = false;
+          chrome.runtime.sendMessage({ t: 'perm:ninja' }).then((res) => { r.ninja = res?.granted === true; rerender(); }).catch(() => {});
+        }
+        continue;
+      }
+      const isOn = settingOn(t, r.ctx.settings);
+      box.appendChild(trySwitch(tr(`sb.set.${t.key}`), tr(`sb.tour.try.${t.key}.${isOn ? 'on' : 'off'}`), isOn, async () => {
+        await writeSetting(t.key, !isOn);
+        // 各功能改完畫面要一點時間(content script 收到 storage 變動才重畫):多量幾次
+        rerender();
+      }));
+    }
+    return box;
   }
 
   // 頁面上的錨點(聯集)不在可視範圍 → 把第一個看得見的捲到中間(只捲,不改任何東西)
@@ -760,10 +937,9 @@
   let autoTried = false;
   async function autoStart() {
     if (autoTried || !SEARCH_PAGE_RE.test(location.pathname)) return;
-    const got = await chrome.storage.local.get([STORE.pending, 'uiLang', 'language', 'sidebarEnabled']);
+    const got = await chrome.storage.local.get([STORE.pending, 'sidebarEnabled']);
     if (got[STORE.pending] !== true) return;
-    // 還沒選語言(全新安裝、語言選擇頁還沒按)→ 等使用者選好(側邊欄頂端的選擇列或 popup 都會寫 uiLang)
-    if (!I18N?.isChosen(I18N.effectiveUiLang(got.uiLang, got.language))) { waitForLang(); return; }
+    // 還沒選語言也照樣開始:導覽第一步就是選語言(2026-12-06 起不再另開語言選擇頁)
     autoTried = true;
     const ready = await waitUntil(
       () => !!document.querySelector(SEL.app) && (got.sidebarEnabled === false || !!globalThis.__pmzSidebarApi),
@@ -775,18 +951,6 @@
     const again = await chrome.storage.local.get(STORE.pending);
     if (again[STORE.pending] !== true) return;
     await start({ replay: false });
-  }
-
-  let langListener = null;
-  function waitForLang() {
-    if (langListener) return;
-    langListener = (changes, area) => {
-      if (area !== 'local' || !changes.uiLang || !I18N?.isChosen(changes.uiLang.newValue)) return;
-      chrome.storage.onChanged.removeListener(langListener);
-      langListener = null;
-      autoStart().catch((err) => console.warn('[PTM] 功能導覽啟動失敗:', err));
-    };
-    chrome.storage.onChanged.addListener(langListener);
   }
 
   globalThis.__pmzTour = {

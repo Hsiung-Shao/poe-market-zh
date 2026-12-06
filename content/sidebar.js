@@ -40,6 +40,22 @@
     coffee: 'https://buymeacoffee.com/hsiung',
     discord: 'https://discord.gg/6VamPQb8nC',
   };
+  // 關於區的連結(設定首頁底部;使用者 2026-12-06 要求)
+  const ABOUT_LINKS = [
+    ['github', 'sb.about.github', 'https://github.com/Hsiung-Shao/poe-market-zh'],
+    ['alert', 'sb.about.issues', 'https://github.com/Hsiung-Shao/poe-market-zh/issues'],
+    ['message', 'sb.about.discord', RAIL_LINKS.discord],
+    ['home', 'sb.about.site', 'https://hsiung-shao.github.io'],
+    ['cup', 'sb.about.sponsor', RAIL_LINKS.coffee],
+    ['file', 'sb.about.changelog', 'https://github.com/Hsiung-Shao/poe-market-zh/blob/main/CHANGELOG.md'],
+  ];
+  // 資料夾 / 書籤的色票(鍵是 i18n 的顏色名;另外可用色盤自訂任何 #rrggbb)。
+  // 都是暗底上看得清楚的中等亮度色,彼此的明度也拉開,色弱的人也分得出幾個。
+  const COLOR_SWATCHES = [
+    ['gold', '#c9a66b'], ['amber', '#d98b3a'], ['red', '#c8574d'], ['rose', '#c46a8e'],
+    ['violet', '#9a7fc9'], ['blue', '#6f9fd1'], ['teal', '#4fae9e'], ['green', '#82a95a'],
+    ['slate', '#8a95a5'], ['bone', '#d8cdb4'], ['crimson', '#9b3b32'],
+  ];
   // ── 官網 DOM 耦合點:書籤預設名稱來源(改版時優先檢查)──
   // ⚠ 只認物品搜尋框(.search-select)。2026-08-14 實測:PoE Trade Mate 原本用的
   //   `.search-bar .multiselect__single` 在現行版面抓到的是 **realm 選單**,
@@ -100,6 +116,11 @@
     sidebarTop: 45, // 開關鈕垂直位置(vh 百分比,可拖曳調整)
     keepPanelOpen: true, // 常駐維持展開:換頁後照上次的開/關與分頁還原(狀態本身存在 sidebarUi)
     dragHintDismissed: false, // 書籤分頁頂部「怎麼拖曳」提示條按過「知道了」
+    // 外觀(使用者 2026-12-06 要求):資料夾與書籤的預設顏色**刻意不同色**,一眼分得出哪個是資料夾、哪個是書籤。
+    // 個別資料夾 / 書籤可另外指定(存在資料夾 / 書籤自己的 color 欄位,M.normColor 驗證);沒指定就用這兩個。
+    folderColor: '#c9a66b',
+    bookmarkColor: '#6f9fd1',
+    bookmarkUseFolderColor: false, // 開 = 沒有個別顏色的書籤沿用所在資料夾的顏色
     lastLeague: '', // PoE1 最後看到的聯盟,設定為「自動」時當退路
     lastLeague2: '', // PoE2 同上
     // 台服各一份(聯盟名是中文,與國際服不通用;空字串 = 自動)
@@ -128,11 +149,12 @@
     siteZh: false, // pobb.in 中文化(storage siteZh;2026-11-04 起開關只在這裡,不在 popup)
     pobbPerm: null, // pobb.in 選用權限:null = 還沒查
     transStatus: null, // translation:status 的回應(翻譯資料區展開時才抓)
-    settingsOpen: 'zh', // 設定分頁目前展開哪一區(E 摺疊版面,一次一區;記在 sidebarUi)
+    settingsOpen: null, // 設定分頁目前進到哪一區;null = 設定首頁(分類清單 + 關於)。記在 sidebarUi
     uiLang: 'zh', // 擴充介面語言(與 popup 共用 uiLang 鍵)
     uiLangChosen: false, // 使用者選過語言沒有(沒選 = 全新安裝,顯示選擇列)
     history: [], // 最近開過的搜尋(只記有名字的)
     historyPickId: null, // 歷史列展開「加入書籤」的那一筆
+    colorPickId: null, // 書籤列展開顏色選擇的那一筆(只放記憶體)
     tab: 'bookmarks',
     open: false,
     addFormOpen: false,
@@ -768,9 +790,9 @@
         return true;
       },
       setOpen: (open) => setOpen(!!open, { save: false }),
-      // 設定分頁是摺疊式(一次一區):導覽要框的列在收起的區裡就不存在,先展開那一區
+      // 設定分頁是「首頁清單 → 子頁」:導覽要框的列只在該區的子頁裡,先進那一區;null = 回設定首頁
       openSettingsSection: (key) => {
-        if (!SETTINGS_SECTIONS.includes(key)) return false;
+        if (key !== null && !SETTINGS_SECTIONS.includes(key)) return false;
         state.settingsOpen = key;
         if (state.tab === 'settings') render();
         return true;
@@ -784,6 +806,19 @@
         setOpen(saved?.open === true, { save: false });
       },
       nodes: () => ({ rail, panel, railBtn: (tab) => railBtns[tab] ?? null }),
+      // 導覽的「試試看」開關(2026-12-06):只收 DEFAULT_SETTINGS 裡同型別的鍵,經這裡寫才不會被 state.settings 蓋回去
+      setSetting: (key, val) => {
+        if (!Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key) || typeof val !== typeof DEFAULT_SETTINGS[key]) return false;
+        state.settings[key] = val;
+        persistSettings();
+        if (key === 'highlightPseudo') applyPseudoHighlight();
+        render();
+        return true;
+      },
+      // 導覽裡改了 poe.ninja 授權:重查,物價分頁與設定才跟得上
+      recheckPerms: () => {
+        checkNinjaPermission().then(() => render()).catch(() => {});
+      },
     };
   }
 
@@ -856,6 +891,22 @@
     // 全部收合:上下兩個箭頭朝中間;全部展開:朝外
     foldAll: 'M7 4l5 5 5-5M7 20l5-5 5 5',
     unfoldAll: 'M7 9l5-5 5 5M7 15l5 5 5-5',
+    // ── 2026-12-06 外觀 / 設定首頁 / 關於 ──
+    palette: 'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A1.5 1.5 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',
+    chevronL: 'm15 18-6-6 6-6',
+    chevronR: 'm9 18 6-6-6-6',
+    globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20',
+    panel: 'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 3v18',
+    filter: 'M3 6h18M7 12h10M10 18h4',
+    coins: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+    database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    archive: 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+    github: 'M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.4 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.6 16 2.5a13.4 13.4 0 0 0-7 0C6.3.6 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.5 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22',
+    alert: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 8v4M12 16h.01',
+    message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+    home: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10',
+    cup: 'M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 2v2M10 2v2M14 2v2',
+    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5',
   };
 
   function svgIcon(name, extraClass) {
@@ -1668,8 +1719,88 @@
     return form;
   }
 
+  // ── 顏色(使用者 2026-12-06:資料夾與書籤的顏色可自由調整,且兩者要分得出來)──
+  // 實際用哪個顏色:個別指定 > (書籤沿用資料夾時)資料夾的顏色 > 外觀設定的預設
+  const folderColorOf = (folder) => M.normColor(folder?.color) ?? M.normColor(state.settings.folderColor) ?? DEFAULT_SETTINGS.folderColor;
+  function bookmarkColorOf(bm, folder) {
+    const own = M.normColor(bm?.color);
+    if (own) return own;
+    if (state.settings.bookmarkUseFolderColor === true && folder) return folderColorOf(folder);
+    return M.normColor(state.settings.bookmarkColor) ?? DEFAULT_SETTINGS.bookmarkColor;
+  }
+  const colorName = (hex) => {
+    const hit = COLOR_SWATCHES.find(([, h]) => h === M.normColor(hex));
+    return hit ? tr(`sb.color.${hit[0]}`) : tr('sb.color.custom');
+  };
+
+  // 色票選擇器:色票 + 自訂(瀏覽器色盤)+ 回復預設(可省)。
+  // ⚠ 選了只呼叫 onPick,不在這裡 render —— 資料夾改名中整頁重畫會把還沒按 Enter 的名稱吃掉(同 iconPicker)。
+  //   round = 圓形色票(書籤用圓點、資料夾用方塊,選的時候就看得出在改哪一種)
+  function colorPicker(selected, onPick, { round = false, onReset = null, resetLabel = null, hint = true } = {}) {
+    const box = el('div', 'pmz-color-picker');
+    const grid = el('div', `pmz-swatches${round ? ' pmz-swatches-round' : ''}`);
+    const cur = M.normColor(selected);
+    const mark = (btn) => {
+      grid.querySelectorAll('.pmz-swatch').forEach((b) => b.classList.remove('pmz-swatch-on'));
+      btn?.classList.add('pmz-swatch-on');
+    };
+    for (const [key, hex] of COLOR_SWATCHES) {
+      const b = el('button', 'pmz-swatch');
+      b.type = 'button';
+      b.style.setProperty('--pmz-sw', hex);
+      b.title = tr(`sb.color.${key}`);
+      b.setAttribute('aria-label', tr(`sb.color.${key}`));
+      if (cur === hex) b.classList.add('pmz-swatch-on');
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // 改名中別讓輸入框失焦
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mark(b);
+        onPick(hex);
+      });
+      grid.appendChild(b);
+    }
+    // 自訂:原生色盤。label 包 input,按標籤就開色盤
+    const custom = el('label', 'pmz-swatch pmz-swatch-custom');
+    custom.title = tr('sb.color.customTip');
+    const isCustom = cur && !COLOR_SWATCHES.some(([, h]) => h === cur);
+    if (isCustom) {
+      custom.classList.add('pmz-swatch-on');
+      custom.style.setProperty('--pmz-sw', cur);
+    }
+    custom.appendChild(el('span', null, tr('sb.color.custom')));
+    const input = el('input', 'pmz-swatch-input');
+    input.type = 'color';
+    input.value = cur ?? '#c9a66b';
+    input.setAttribute('aria-label', tr('sb.color.customTip'));
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('input', () => {
+      custom.style.setProperty('--pmz-sw', input.value);
+      mark(custom);
+      onPick(input.value);
+    });
+    custom.appendChild(input);
+    grid.appendChild(custom);
+    box.appendChild(grid);
+    if (onReset) {
+      const foot = el('div', 'pmz-color-foot');
+      foot.appendChild(el('span', 'pmz-hint', hint ? tr('sb.color.defaultHint') : ''));
+      const reset = el('button', 'pmz-linkbtn', resetLabel ?? tr('sb.color.reset'));
+      reset.type = 'button';
+      reset.addEventListener('mousedown', (e) => e.preventDefault());
+      reset.addEventListener('click', (e) => {
+        e.stopPropagation();
+        mark(null);
+        onReset();
+      });
+      foot.appendChild(reset);
+      box.appendChild(foot);
+    }
+    return box;
+  }
+
   function renderBookmarkItem(folder, bm) {
-    const item = el('div', 'pmz-item');
+    const item = el('div', 'pmz-item pmz-bm');
+    item.style.setProperty('--pmz-bc', bookmarkColorOf(bm, folder));
     item.dataset.pmzId = bm.id;
     item.dataset.pmzFolder = folder.id;
     if (bm.pinned) item.dataset.pmzPinned = '1'; // 讓位預覽靠它把空位留在同一群(釘選/未釘選)
@@ -1691,6 +1822,7 @@
     // 兩行:上面整行給名稱(側邊欄窄,名稱不該和按鈕搶寬度),下面一行放操作鈕
     const nameRow = el('div', 'pmz-item-top');
     nameRow.appendChild(gripHandle(tr('sb.bm.dragGrip')));
+    nameRow.appendChild(el('span', 'pmz-bm-dot'));
     if (bm.pinned) nameRow.appendChild(svgIcon('pin', 'pmz-pinned-mark'));
     const name = el('span', 'pmz-item-name', (bm.type === 'exchange' ? '⇄ ' : '') + bm.name);
     name.title = `${bm.searchId ? bm.searchId : tr('sb.bm.customQuery')} / ${bm.poeVersion === 'Poe2' ? 'PoE2' : 'PoE1'}`;
@@ -1749,6 +1881,11 @@
       repBtn.disabled = !canReplace;
       acts.appendChild(repBtn);
     }
+    const picking = state.colorPickId === bm.id;
+    acts.appendChild(iconBtn('palette', tr('sb.bm.color'), () => {
+      state.colorPickId = picking ? null : bm.id;
+      render();
+    }, picking ? 'pmz-on' : ''));
     acts.appendChild(iconBtn('trash', tr('sb.bm.delete'), () => {
       confirmDialog({
         title: tr('sb.bm.deleteTitle'),
@@ -1761,12 +1898,34 @@
       });
     }, 'pmz-danger'));
     item.appendChild(acts);
+    if (picking) {
+      const pop = el('div', 'pmz-bm-colorpop');
+      pop.appendChild(el('div', 'pmz-icon-title', tr('sb.bm.colorTitle')));
+      // 只改這一列的 CSS 變數,不整頁重畫(色盤拖動時會連續觸發)
+      const apply = () => item.style.setProperty('--pmz-bc', bookmarkColorOf(bm, folder));
+      pop.appendChild(colorPicker(bm.color, (hex) => {
+        bm.color = hex;
+        persist();
+        apply();
+      }, {
+        round: true,
+        onReset: () => {
+          delete bm.color;
+          persist();
+          apply();
+        },
+      }));
+      // 色票區裡的點擊不要冒泡成「開啟書籤」,也不要開始拖曳
+      for (const ev of ['click', 'pointerdown', 'mousedown']) pop.addEventListener(ev, (e) => e.stopPropagation());
+      item.appendChild(pop);
+    }
     return item;
   }
 
   function renderFolder(entry, cur, body) {
     const { folder, depth, childCount } = entry;
     const wrap = el('div', depth ? 'pmz-folder pmz-folder-child' : 'pmz-folder');
+    wrap.style.setProperty('--pmz-c', folderColorOf(folder));
     // 讓位預覽靠這兩個屬性找「這個資料夾那一整組」(自己 + 緊跟在後的子資料夾)
     wrap.dataset.pmzWrap = folder.id;
     if (folder.parentId) wrap.dataset.pmzParent = folder.parentId;
@@ -1813,7 +1972,7 @@
       // 焦點移到下方選擇器的搜尋框不算結束改名;離開搜尋框到別處才算(見下方 pop 的 focusout)
       input.addEventListener('blur', (e) => {
         // 只認這個資料夾自己的選擇器(上方加入書籤表單也有一個)
-        if (!(wrap.contains(e.relatedTarget) && e.relatedTarget.closest('.pmz-icon-picker'))) done(true);
+        if (!(wrap.contains(e.relatedTarget) && e.relatedTarget.closest('.pmz-icon-picker, .pmz-color-picker'))) done(true);
       });
       finishEdit = done;
       head.appendChild(input);
@@ -1851,6 +2010,29 @@
         const fresh = renderIcon(icon, 'pmz-folder-icon');
         iconWrap.textContent = '';
         iconWrap.appendChild(fresh);
+      }));
+      // 資料夾顏色(與圖示同一個編輯面板;選了只改 CSS 變數,不重畫)
+      pop.appendChild(el('div', 'pmz-icon-title pmz-color-title', tr('sb.folder.color')));
+      const repaint = () => {
+        wrap.style.setProperty('--pmz-c', folderColorOf(folder));
+        // 沿用資料夾顏色的書籤跟著變
+        if (state.settings.bookmarkUseFolderColor === true) {
+          for (const n of wrap.querySelectorAll('.pmz-bm')) {
+            const b = folder.bookmarks.find((x) => x.id === n.dataset.pmzId);
+            if (b) n.style.setProperty('--pmz-bc', bookmarkColorOf(b, folder));
+          }
+        }
+      };
+      pop.appendChild(colorPicker(folder.color, (hex) => {
+        folder.color = hex;
+        persist();
+        repaint();
+      }, {
+        onReset: () => {
+          delete folder.color;
+          persist();
+          repaint();
+        },
       }));
       pop.addEventListener('focusout', (e) => {
         if (e.relatedTarget !== nameInput && !pop.contains(e.relatedTarget)) finishEdit?.(true);
@@ -3187,11 +3369,15 @@
   const onOff = () => [[true, tr('common.on')], [false, tr('common.off')]];
 
   // ── 設定分頁(2026-11-04 E 摺疊版面,使用者裁定)──
-  // 六區,預設收起只露一行目前狀態的摘要,一次只展開一區(展開哪區記在 sidebarUi.settingsOpen)。
+  // (2026-11-04 原為六區摺疊;2026-12-06 改成首頁清單 + 子頁,見下方 SETTINGS_SECTIONS)
   // 開關一律是單一切換鈕;長說明收進 ⓘ(滑過看 title)。popup 的設定畫面同時拿掉,設定只在這裡。
   // ⚠ 各區保留 data-pmz-section、各列保留 data-pmz-setting:功能導覽(content/tour.js)靠它們框位置,
   //   框之前會先呼叫 __pmzSidebarApi.openSettingsSection 展開該區。
-  const SETTINGS_SECTIONS = ['zh', 'sidebar', 'results', 'market', 'data', 'backup'];
+  // ⚠ 2026-12-06 起改成「首頁清單 → 進入子頁」(使用者要求重新設計設定頁;設計稿在 Claude Design):
+  //   state.settingsOpen = null 是首頁,= 區塊鍵就是那一區的子頁。accSection 的呼叫端不變,
+  //   由它決定畫首頁的一列還是子頁內容。子頁容器保留 data-pmz-section(功能導覽靠它框位置)。
+  const SETTINGS_SECTIONS = ['zh', 'sidebar', 'look', 'results', 'market', 'data', 'backup'];
+  const SECTION_ICONS = { zh: 'globe', sidebar: 'panel', look: 'palette', results: 'filter', market: 'coins', data: 'database', backup: 'archive' };
 
   function infoMark(row, info) {
     if (!info) return;
@@ -3278,29 +3464,81 @@
     }, info).dataset.pmzSetting = key;
   }
 
-  // 一區:標題列是展開 / 收起的按鈕,下面一行摘要;展開才畫內容
+  // 一區:首頁畫成一列(圖示 + 標題 + 一行目前狀態的摘要 + ›),子頁畫內容。
+  // 首頁的列收在同一張卡(.pmz-nav),子頁上方有「‹ 設定」返回列。
   function accSection(body, key, title, summary, fill) {
-    const open = state.settingsOpen === key;
-    const box = el('div', `pmz-acc${open ? ' pmz-acc-open' : ''}`);
-    box.dataset.pmzSection = key;
-    const head = el('button', 'pmz-acc-head');
-    head.type = 'button';
-    head.setAttribute('aria-expanded', String(open));
-    const text = el('span', 'pmz-acc-text');
-    text.append(el('span', 'pmz-acc-title', title), el('span', 'pmz-acc-sum', summary));
-    head.append(text, el('span', 'pmz-acc-chev', open ? '▴' : '▾'));
-    head.addEventListener('click', () => {
-      state.settingsOpen = open ? null : key;
+    const inDetail = SETTINGS_SECTIONS.includes(state.settingsOpen);
+    if (inDetail) {
+      if (state.settingsOpen !== key) return;
+      const bar = el('div', 'pmz-subbar');
+      const back = el('button', 'pmz-back');
+      back.type = 'button';
+      back.append(svgIcon('chevronL'), el('span', null, tr('sb.set.back')));
+      back.addEventListener('click', () => {
+        state.settingsOpen = null;
+        persistUi();
+        render();
+        const b = panel.querySelector('.pmz-body');
+        if (b) b.scrollTop = 0;
+      });
+      bar.append(back, el('span', 'pmz-subbar-title', title));
+      body.appendChild(bar);
+      const box = el('div', 'pmz-card pmz-detail');
+      box.dataset.pmzSection = key;
+      fill(box);
+      body.appendChild(box);
+      return;
+    }
+    let nav = body.querySelector(':scope > .pmz-nav');
+    if (!nav) {
+      nav = el('div', 'pmz-card pmz-nav');
+      body.appendChild(nav);
+    }
+    const row = el('button', 'pmz-nav-row');
+    row.type = 'button';
+    row.dataset.pmzRow = key;
+    const ic = el('span', 'pmz-nav-icon');
+    ic.appendChild(svgIcon(SECTION_ICONS[key] ?? 'gear'));
+    const text = el('span', 'pmz-nav-text');
+    text.append(el('span', 'pmz-nav-title', title), el('span', 'pmz-nav-sum', summary));
+    row.append(ic, text, svgIcon('chevronR', 'pmz-nav-chev'));
+    row.title = summary;
+    row.addEventListener('click', () => {
+      state.settingsOpen = key;
       persistUi();
       render();
+      const b = panel.querySelector('.pmz-body');
+      if (b) b.scrollTop = 0;
     });
-    box.appendChild(head);
-    if (open) {
-      const inner = el('div', 'pmz-acc-body');
-      fill(inner);
-      box.appendChild(inner);
+    nav.appendChild(row);
+  }
+
+  // 設定首頁底部的「關於」:名稱、版本(一律讀 manifest)、外部連結
+  function renderAbout(body) {
+    const card = el('div', 'pmz-card pmz-about');
+    card.dataset.pmzAbout = '1';
+    const head = el('div', 'pmz-about-head');
+    const logo = el('img', 'pmz-about-logo');
+    logo.src = chrome.runtime.getURL('icons/48.png');
+    logo.alt = '';
+    const text = el('div', 'pmz-about-text');
+    text.append(el('div', 'pmz-about-name', 'Poe Market Zh'), el('div', 'pmz-about-tag', tr('sb.about.tagline')));
+    const ver = el('span', 'pmz-about-ver', `v${chrome.runtime.getManifest().version}`);
+    ver.title = tr('sb.header.version');
+    head.append(logo, text, ver);
+    card.appendChild(head);
+    const grid = el('div', 'pmz-about-links');
+    for (const [icon, key, href] of ABOUT_LINKS) {
+      const a = el('a', 'pmz-about-link');
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer'; // 不讓對方拿到 window.opener
+      a.append(svgIcon(icon), el('span', null, tr(key)));
+      grid.appendChild(a);
     }
-    body.appendChild(box);
+    card.appendChild(grid);
+    card.appendChild(el('div', 'pmz-credit', tr('sb.set.credit')));
+    body.appendChild(card);
   }
 
   const onText = (v) => tr(v ? 'common.on' : 'common.off');
@@ -3363,7 +3601,7 @@
       render();
       return;
     }
-    const sum = panel?.querySelector('[data-pmz-section="data"] .pmz-acc-sum');
+    const sum = panel?.querySelector('[data-pmz-row="data"] .pmz-nav-sum');
     if (sum) sum.textContent = transSummary();
   }
 
@@ -3426,7 +3664,7 @@
 
   function renderSettings(body) {
     const zhUi = state.uiLangChosen && state.uiLang === 'zh';
-    body.appendChild(el('div', 'pmz-hint', tr('sb.set.reloadHint')));
+    const inDetail = SETTINGS_SECTIONS.includes(state.settingsOpen);
 
     // ── 1. 中文化與網站 ──
     // 交易站中文化 / 雙語:台服頁面本身就是中文(拔掉,使用者裁定);English 與還沒選語言時也不翻。
@@ -3533,6 +3771,12 @@
       // 大量賣家分頁:關掉時 rail 鈕與分頁即時藏起來(render → updateRail 依 tabEnabled)
       settingToggle(box, 'bulkSellers', tr('sb.set.bulkSellers'), null, tr('sb.set.bulkSellers.info'));
     });
+
+    // ── 外觀(2026-12-06):資料夾 / 書籤的預設顏色 ──
+    accSection(body, 'look', tr('sb.set.sec.look'), tr('sb.set.sum.look', {
+      folder: colorName(s.folderColor),
+      bm: s.bookmarkUseFolderColor === true ? tr('sb.set.sum.lookFollow') : colorName(s.bookmarkColor),
+    }), (box) => renderLook(box));
 
     // ── 3. 結果列與篩選 ──
     const RESULT_KEYS = [
@@ -3655,8 +3899,62 @@
     if (state.dataMsg) {
       body.appendChild(el('div', state.dataMsg.ok ? 'pmz-ok' : 'pmz-error', state.dataMsg.text));
     }
-    // 頁尾只留資料來源;贊助 / Discord 連結已搬到 rail 上(2026-09-08)
-    body.appendChild(el('div', 'pmz-credit', tr('sb.set.credit')));
+    if (inDetail) body.appendChild(el('div', 'pmz-hint pmz-detail-foot', tr('sb.set.reloadHint')));
+    else renderAbout(body);
+  }
+
+  // 設定 → 外觀:兩個預設顏色、書籤沿用資料夾顏色、清除個別顏色
+  function renderLook(box) {
+    const s = state.settings;
+    const colorRow = (key, label, info, round) => {
+      const wrap = el('div', 'pmz-setting-block');
+      wrap.dataset.pmzSetting = key;
+      const row = el('div', 'pmz-setting-row');
+      row.appendChild(el('span', null, label));
+      infoMark(row, info);
+      const chip = el('span', `pmz-color-chip${round ? ' pmz-color-chip-round' : ''}`);
+      chip.style.setProperty('--pmz-sw', M.normColor(s[key]) ?? DEFAULT_SETTINGS[key]);
+      row.appendChild(chip);
+      wrap.appendChild(row);
+      const save = (hex) => {
+        s[key] = M.normColor(hex) ?? DEFAULT_SETTINGS[key];
+        chip.style.setProperty('--pmz-sw', s[key]);
+        persistSettings();
+      };
+      wrap.appendChild(colorPicker(s[key], save, { round, hint: false, onReset: () => save(DEFAULT_SETTINGS[key]), resetLabel: tr('sb.color.resetDefault') }));
+      box.appendChild(wrap);
+    };
+    colorRow('folderColor', tr('sb.set.folderColor'), tr('sb.set.folderColor.info'), false);
+    colorRow('bookmarkColor', tr('sb.set.bookmarkColor'), tr('sb.set.bookmarkColor.info'), true);
+    // ⚠ 用 === true 判斷(預設關),settingToggle 是「!== false = 開」,不能直接用
+    switchRow(box, tr('sb.set.bookmarkUseFolderColor'), s.bookmarkUseFolderColor === true, (on) => {
+      s.bookmarkUseFolderColor = on;
+      persistSettings();
+      render();
+    }, tr('sb.set.bookmarkUseFolderColor.info')).dataset.pmzSetting = 'bookmarkUseFolderColor';
+    const n = state.data.folders.reduce((acc, f) => acc + (f.color ? 1 : 0) + (f.bookmarks ?? []).filter((b) => b.color).length, 0);
+    const clearRow = el('div', 'pmz-setting-row');
+    clearRow.appendChild(el('span', null, tr('sb.set.clearColors', { n })));
+    infoMark(clearRow, tr('sb.set.clearColors.info'));
+    const clearBtn = el('button', 'pmz-act pmz-danger', tr('sb.set.clearColors.btn'));
+    clearBtn.type = 'button';
+    clearBtn.disabled = !n;
+    clearBtn.addEventListener('click', () => {
+      confirmDialog({
+        title: tr('sb.set.clearColors.title'),
+        message: tr('sb.set.clearColors.msg', { n }),
+        onOk: () => {
+          for (const f of state.data.folders) {
+            delete f.color;
+            for (const b of f.bookmarks ?? []) delete b.color;
+          }
+          persist();
+          render();
+        },
+      });
+    });
+    clearRow.appendChild(clearBtn);
+    box.appendChild(clearRow);
   }
 
   // 備份與匯入 + 進階(內容與 2026-11-04 之前相同,只是收進摺疊的一區)
@@ -3814,7 +4112,8 @@
     });
     applyShellText(); // 介面語言可能在外殼建好後才切換
     updateRail(); // 面板內切分頁時 rail 的高亮也要跟著走
-    panel.querySelector('.pmz-header-version').hidden = state.tab !== 'settings';
+    // 設定首頁底部的「關於」已經有版本,首頁就不重複;子頁看不到關於,版本留在右上角
+    panel.querySelector('.pmz-header-version').hidden = state.tab !== 'settings' || !SETTINGS_SECTIONS.includes(state.settingsOpen);
     const body = panel.querySelector('.pmz-body');
     body.textContent = '';
     renderLangChooser(body);
@@ -3937,6 +4236,7 @@
     handledOpenReq = req;
     chrome.storage.local.remove('openSettingsReq').catch(() => {});
     state.tab = 'settings';
+    state.settingsOpen = null; // 從工具列圖示打開一律回到設定首頁(分類清單)
     setOpen(true);
     render();
   }
@@ -4003,7 +4303,7 @@
       // 背景建置 / 字典狀態變了:「翻譯資料」區重抓(否則會一直停在「建置中…」)
       if (Object.keys(changes).some((k) => /^(buildStatus2?|lscacheError2?|dictStatus)$/.test(k))) {
         state.transStatus = null;
-        if (state.open && state.tab === 'settings' && panel?.querySelector('[data-pmz-section="data"]')) loadTransStatus();
+        if (state.open && state.tab === 'settings' && panel?.querySelector('[data-pmz-section="data"], [data-pmz-row="data"]')) loadTransStatus();
       }
       // 介面語言(popup 或另一個分頁改的):整個重畫成新語言
       // ⚠ 「還沒選 → 選了中文」語言字面上沒變,但選擇列要收起來,所以也要比 chosen

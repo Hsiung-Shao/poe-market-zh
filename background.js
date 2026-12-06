@@ -29,15 +29,18 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // 首次安裝的功能導覽(content/tour.js):**只有全新安裝**排一次,更新一律不寫
   // (使用者 2026-10-01 裁定:既有使用者升級不自動顯示)。獨立鍵,不放 settings ——
   // settings 會進備份檔、DEFAULT_SETTINGS 的鍵受升級回歸鎖約束。
-  // ⚠ 必須寫在下面「開語言選擇頁就提早 return」之前,否則全新安裝永遠寫不到。
+  // ⚠ 必須寫在下面「全新安裝開交易站就提早 return」之前,否則全新安裝永遠寫不到。
   if (details?.reason === 'install') await chrome.storage.local.set({ tourPending: true }).catch(() => {});
   // 介面語言(使用者 2026-09-21 裁定):**不自動判斷,由使用者自己選**。
-  //   · 全新安裝:開語言選擇頁,選好之前不建任何資料(chineseDataAllowed 要求 uiLang === 'zh')
+  //   · 全新安裝:開交易站,由導覽第一步問語言;選好之前不建任何資料(chineseDataAllowed 要求 uiLang === 'zh')
   //   · 舊使用者更新:沒有 uiLang → 補成 'zh',行為與以前完全相同
   if (defaults.uiLang !== 'zh' && defaults.uiLang !== 'en') {
     if (details?.reason === 'install') {
-      openExtensionPage(LANG_ASK_URL);
-      return; // 物價權限在語言選擇頁選完之後一起問,不另開第二個分頁
+      // 2026-12-06 起(使用者要求):不再開語言選擇頁,改成直接開交易站 —— 功能導覽(content/tour.js)
+      // 第一步就問語言,物價權限也在導覽的「物價」那步用開關問,所以這裡記成問過、不另開授權頁。
+      await chrome.storage.local.set({ ninjaAsked: true }).catch(() => {});
+      chrome.tabs.create({ url: TRADE_START_URL }).catch(() => { /* 開不起來:使用者自己開交易站時導覽照樣會跑 */ });
+      return;
     }
     await chrome.storage.local.set({ uiLang: 'zh', language: defaults.language ?? 'zh_tw' });
   }
@@ -78,12 +81,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
 const NINJA_ORIGIN = 'https://poe.ninja/*';
 
 const NINJA_ASK_URL = 'popup/popup.html?ask=ninja';
-// 全新安裝的語言選擇頁(同一支 popup,選完語言接著問物價權限)
-const LANG_ASK_URL = 'popup/popup.html?ask=lang';
+// 全新安裝直接開的交易站搜尋頁(導覽在搜尋頁才自動開始;content/tour.js SEARCH_PAGE_RE)。
+// popup.html?ask=lang 仍保留給舊路徑,但背景不再主動開它。
+const TRADE_START_URL = 'https://www.pathofexile.com/trade/search';
 
-function openExtensionPage(url) {
-  chrome.tabs.create({ url: chrome.runtime.getURL(url) }).catch(() => { /* 開不起來:使用者仍可從 popup 選 */ });
-}
 
 // 權限的查詢 / 要求 / 收回在 bg/perms.js(poe.ninja 與 pobb.in 共用同一套,含 Firefox 退路)
 

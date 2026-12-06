@@ -402,21 +402,30 @@
 .pmz-empty { text-align: center; color: #7a6f5a; padding: 18px 0; font-size: 13px; }
 .pmz-hint { font-size: 12px; color: #7a6f5a; margin-bottom: 10px; }
 
-/* 書籤資料夾(仿參考介面的資料夾標題列) */
-.pmz-folder { margin: 10px 0; border: 1px solid #4a3f2f; border-radius: 5px; overflow: hidden; }
+/* 書籤資料夾(仿參考介面的資料夾標題列)
+   顏色(2026-12-06):--pmz-c = 這個資料夾的顏色(sidebar.js renderFolder 設定;個別指定 > 外觀的預設金色)。
+   標題列是顏色的暗調實心底、外框半調,書籤則是圓點 + 極淡底(見 .pmz-bm)—— 資料夾「整條上色」、書籤「點一下色」,
+   預設又分屬金 / 藍兩色,一眼分得出哪個是資料夾。 */
+.pmz-folder {
+  --pmz-c: #c9a66b;
+  margin: 10px 0;
+  border: 1px solid color-mix(in srgb, var(--pmz-c) 50%, #1d1711);
+  border-radius: 5px;
+  overflow: hidden;
+}
 .pmz-folder-head {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 9px 10px;
   cursor: pointer;
-  background: linear-gradient(180deg, #241d15, #211b14);
+  background: color-mix(in srgb, var(--pmz-c) 18%, #1d1711);
 }
-.pmz-folder-head:hover { background: linear-gradient(180deg, #4a3f2f, #241d15); }
+.pmz-folder-head:hover { background: color-mix(in srgb, var(--pmz-c) 28%, #1d1711); }
 .pmz-caret { width: 14px; color: #a99a7c; font-size: 12px; }
 .pmz-folder-name {
   flex: 1;
-  color: #ffe8b8;
+  color: color-mix(in srgb, var(--pmz-c) 50%, #fff4dc);
   font-size: 14px;
   font-variant: small-caps;
   letter-spacing: 0.6px;
@@ -591,29 +600,102 @@ img.pmz-price-icon { width: 26px; height: 26px; object-fit: contain; flex-shrink
 }
 .pmz-seg-btn:hover { border-color: #c9a66b; }
 .pmz-seg-active { background: #33291d; color: #ffe8b8; border-color: #c9a66b; }
-/* 設定分頁 E 摺疊版面(2026-11-04):一區一張卡,收起只露標題 + 一行摘要 */
-.pmz-acc { margin-bottom: 8px; background: #211b14; border: 1px solid #4a3f2f; border-radius: 6px; }
-.pmz-acc-open { border-color: #c9a66b; }
-.pmz-acc-head {
+/* 設定分頁(2026-12-06 重新設計,設計稿在 Claude Design):首頁 = 分類清單卡 + 關於卡;點一列進子頁,上方「‹ 設定」返回 */
+.pmz-card { margin-bottom: 12px; background: #211b14; border: 1px solid #4a3f2f; border-radius: 8px; }
+.pmz-nav { overflow: hidden; }
+.pmz-nav-row {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 8px 12px;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px;
   background: none;
   border: none;
+  border-bottom: 1px solid #2a241c;
   text-align: left;
   cursor: pointer;
   color: #cfc3a8;
+  font: inherit;
 }
-.pmz-acc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pmz-acc-title { font-size: 14px; font-weight: 600; color: #ffe8b8; }
-.pmz-acc-sum { font-size: 12px; color: #a99a7c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pmz-acc-chev { color: #c9a66b; font-size: 13px; }
-.pmz-acc-body { padding: 0 12px 8px; border-top: 1px solid #33291d; }
-.pmz-acc-body .pmz-setting-row { min-height: 44px; padding: 4px 0; border-bottom: 1px solid #2a241c; color: #cfc3a8; }
-.pmz-acc-body .pmz-sub-title { margin-top: 12px; margin-bottom: 6px; }
+.pmz-nav-row:last-child { border-bottom: none; }
+.pmz-nav-row:hover { background: #2a241c; }
+.pmz-nav-row:focus-visible { outline: 2px solid #ffe8b8; outline-offset: -2px; }
+.pmz-nav-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: #2a241c;
+  color: #c9a66b;
+}
+.pmz-nav-row:hover .pmz-nav-icon { background: #33291d; }
+.pmz-nav-icon .pmz-svg { width: 18px; height: 18px; stroke-width: 1.75; }
+.pmz-nav-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pmz-nav-title { font-size: 14px; font-weight: 600; color: #ffe8b8; }
+.pmz-nav-sum { font-size: 12px; color: #a99a7c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pmz-nav-row .pmz-svg.pmz-nav-chev { flex: none; width: 16px; height: 16px; color: #8a7f68; }
+.pmz-subbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pmz-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 10px 0 4px;
+  background: #211b14;
+  border: 1px solid #4a3f2f;
+  border-radius: 5px;
+  color: #cfc3a8;
+  font-size: 13px;
+  cursor: pointer;
+}
+.pmz-back:hover { border-color: #c9a66b; color: #ffe8b8; }
+.pmz-back .pmz-svg { width: 16px; height: 16px; }
+.pmz-subbar-title { font-size: 16px; font-weight: 700; color: #ffe8b8; }
+.pmz-detail { padding: 2px 12px 8px; }
+.pmz-detail .pmz-setting-row { min-height: 44px; padding: 4px 0; border-bottom: 1px solid #2a241c; color: #cfc3a8; }
+.pmz-detail .pmz-sub-title { margin-top: 12px; margin-bottom: 6px; }
+.pmz-detail-foot { margin-top: 4px; }
+/* 外觀:一個顏色設定 = 標籤列 + 色票 */
+.pmz-setting-block { padding-bottom: 10px; border-bottom: 1px solid #2a241c; }
+.pmz-detail .pmz-setting-block .pmz-setting-row { border-bottom: none; }
+.pmz-setting-row > .pmz-color-chip { --pmz-sw: #c9a66b; flex: 0 0 26px; width: 26px; height: 26px; border-radius: 5px; background: var(--pmz-sw); border: 2px solid #ffe8b8; }
+.pmz-setting-row > .pmz-color-chip-round { border-radius: 50%; }
+/* 關於 */
+.pmz-about { padding: 14px; }
+.pmz-about-head { display: flex; align-items: center; gap: 12px; }
+.pmz-about-logo { width: 40px; height: 40px; border-radius: 8px; flex: none; }
+.pmz-about-text { flex: 1; min-width: 0; }
+.pmz-about-name { font-size: 15px; font-weight: 700; color: #ffe8b8; }
+.pmz-about-tag { font-size: 12px; color: #a99a7c; }
+.pmz-about-ver {
+  flex: none;
+  padding: 1px 9px;
+  border: 1px solid #4a3f2f;
+  border-radius: 10px;
+  font: 12px/1.6 Consolas, "JetBrains Mono", monospace;
+  color: #cfc3a8;
+}
+.pmz-about-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.pmz-about-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  background: #1a1612;
+  border: 1px solid #4a3f2f;
+  border-radius: 5px;
+  color: #cfc3a8 !important; /* 官網的 a 顏色會蓋過來 */
+  font-size: 13px;
+  text-decoration: none !important;
+}
+.pmz-about-link:hover { border-color: #c9a66b; color: #ffe8b8 !important; }
+.pmz-about-link .pmz-svg { flex: none; width: 16px; height: 16px; color: #c9a66b; stroke-width: 1.75; }
+.pmz-about .pmz-credit { margin-top: 10px; }
 .pmz-switch {
   position: relative;
   flex-shrink: 0;
@@ -676,7 +758,7 @@ img.pmz-price-icon { width: 26px; height: 26px; object-fit: contain; flex-shrink
 /* ── 兩層資料夾:子資料夾縮排 + 左側連接線 ── */
 .pmz-folder-child {
   margin-left: 16px;
-  border-left: 2px solid #4a3f2f;
+  border-left-width: 2px;
   padding-left: 4px;
 }
 .pmz-folder-child .pmz-folder-head { font-size: 13px; }
@@ -1229,3 +1311,106 @@ html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline
 }
 .resultset .row .pmz-seller-badge:hover { border-color: #debe84; color: #ffe8b8; background: #2a241c; }
 .resultset .row .pmz-seller-badge:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }
+
+/* ── 書籤顏色(2026-12-06)──
+   --pmz-bc = 這個書籤的顏色(sidebar.js renderBookmarkItem;個別指定 > 沿用資料夾 > 外觀的預設藍色)。
+   只套在書籤(.pmz-bm),歷史 / 物價也用 .pmz-item,維持原樣。 */
+.pmz-item.pmz-bm {
+  --pmz-bc: #6f9fd1;
+  background: color-mix(in srgb, var(--pmz-bc) 6%, #1d1711);
+  border-color: color-mix(in srgb, var(--pmz-bc) 30%, #1d1711);
+}
+.pmz-item.pmz-bm:hover {
+  background: color-mix(in srgb, var(--pmz-bc) 12%, #1d1711);
+  border-color: color-mix(in srgb, var(--pmz-bc) 70%, #1d1711);
+}
+.pmz-bm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pmz-bc); flex: none; }
+.pmz-bm-colorpop { margin-top: 6px; padding-top: 6px; border-top: 1px solid #33291d; cursor: default; }
+
+/* 色票選擇器(資料夾編輯面板、書籤列、設定 → 外觀共用) */
+.pmz-color-picker { display: flex; flex-direction: column; gap: 6px; }
+.pmz-color-title { margin-top: 10px; }
+.pmz-swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.pmz-swatch {
+  --pmz-sw: #211b14;
+  position: relative;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: var(--pmz-sw);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.pmz-swatches-round { justify-items: center; }
+.pmz-swatches-round .pmz-swatch { width: 28px; border-radius: 50%; }
+.pmz-swatches-round .pmz-swatch-custom { width: 100%; border-radius: 14px; }
+.pmz-swatch:hover { border-color: #8a7f68; }
+.pmz-swatch.pmz-swatch-on { border-color: #ffe8b8; }
+.pmz-swatch:focus-visible { outline: 2px solid #ffe8b8; outline-offset: 1px; }
+.pmz-swatch-custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #cfc3a8;
+  border: 1px dashed #6b5d45;
+}
+.pmz-swatch-custom.pmz-swatch-on { color: #14100c; border-style: solid; }
+/* 原生色盤蓋滿整個色票(透明),點哪裡都打開色盤 */
+.pmz-swatch-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }
+.pmz-color-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pmz-color-foot .pmz-hint { margin: 0; }
+.pmz-linkbtn { background: none; border: none; padding: 2px 0; color: #c9a66b; font-size: 12px; cursor: pointer; }
+.pmz-linkbtn:hover { color: #ffe8b8; text-decoration: underline; }
+
+/* ── 功能導覽 2026-12-06:第一步選語言、步驟裡的「試試看」開關(content/tour.js)── */
+.pmz-tour-langs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.pmz-tour-lang {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  margin: 0;
+  padding: 11px 14px;
+  background: #1a1612;
+  border: 1px solid #4a3f2f;
+  border-radius: 7px;
+  color: #cfc3a8;
+  font: 13px/1.45 "Segoe UI", "Microsoft JhengHei", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.pmz-tour-lang:hover:not(:disabled) { border-color: #c9a66b; }
+.pmz-tour-lang:disabled { cursor: default; }
+.pmz-tour-lang.pmz-tour-lang-on { background: #33291d; border-color: #c9a66b; color: #ffe8b8; }
+.pmz-tour-lang:focus-visible { outline: 2px solid #ffe8b8; outline-offset: 2px; }
+.pmz-tour-lang-name { font-size: 16px; font-weight: 700; }
+.pmz-tour-lang-desc { font-size: 12px; color: #a99a7c; }
+.pmz-tour-lang-on .pmz-tour-lang-desc { color: #cfc3a8; }
+.pmz-tour-next:disabled { opacity: 0.45; cursor: default; }
+.pmz-tour-next:disabled:hover { background: #c9a66b; border-color: #c9a66b; }
+.pmz-tour-try { margin: 8px 0 2px; padding: 2px 10px; background: #1a1612; border: 1px solid #33291d; border-radius: 6px; }
+.pmz-tour-try-head { padding-top: 6px; font-size: 11px; color: #a99a7c; }
+.pmz-tour-try-row { display: flex; align-items: center; gap: 10px; min-height: 46px; border-bottom: 1px solid #2a241c; }
+.pmz-tour-try-row:last-child { border-bottom: none; }
+.pmz-tour-try-text { flex: 1; min-width: 0; }
+.pmz-tour-try-label { font-size: 13px; color: #e4d9c0; }
+.pmz-tour-try-effect { font-size: 12px; color: #a99a7c; line-height: 1.4; }
+.pmz-tour-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  background: #14100c;
+  border: 1px solid #4a3f2f;
+  cursor: pointer;
+}
+.pmz-tour-knob { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #7a6f5a; transition: left 0.15s; }
+.pmz-tour-switch-on { background: #6b5324; border-color: #c9a66b; }
+.pmz-tour-switch-on .pmz-tour-knob { left: 22px; background: #ffe8b8; }
+.pmz-tour-switch:focus-visible { outline: 2px solid #ffe8b8; outline-offset: 2px; }
+.pmz-tour.pmz-tour-still .pmz-tour-knob { transition: none; }
