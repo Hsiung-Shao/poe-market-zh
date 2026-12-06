@@ -206,12 +206,12 @@
   // ── 側邊欄裡的錨點 ──
   const panelQuery = (env, sel) => env.nodes?.panel?.querySelector(sel) ?? null;
   const settingRows = (env) => MOD_SETTING_KEYS.map((k) => panelQuery(env, `[${SETTING_ATTR}="${k}"]`)).filter(Boolean);
-  // 設定分頁的一個區塊(2026-12-06 起是子頁):返回列 + 掛 data-pmz-section 的內容卡
+  // 設定分頁的一個區塊:基礎區是整張卡;摺疊區是「標題列 + 展開的內容」(內容掛 data-pmz-section)
   function sectionNodes(env, id) {
     const box = panelQuery(env, `[${SECTION_ATTR}="${id}"]`);
     if (!box) return [];
-    const bar = box.previousElementSibling;
-    return bar?.classList?.contains('pmz-subbar') ? [bar, box] : [box];
+    const head = box.previousElementSibling;
+    return head?.classList?.contains('pmz-acc-head') ? [head, box] : [box];
   }
   const scrollTo = (node, block) => {
     try { node?.scrollIntoView({ block, behavior: 'auto' }); } catch (_) { /* 舊瀏覽器 */ }
@@ -227,6 +227,7 @@
   const T = (key, strict = false) => ({ key, strict });
   const sidebarTab = (tab) => ({
     when: (c) => c.sidebar,
+    sidebarDemo: tab === 'bookmarks' || tab === 'history' || tab === 'prices', // 換上示範資料(見 sidebar.js setDemo)
     prepare: (env) => { env.api.showTab(tab); },
     anchor: (env) => [env.nodes?.railBtn(tab), env.nodes?.panel],
   });
@@ -263,7 +264,7 @@
       ...sidebarTab('settings'),
       prepare: (env) => {
         env.api.showTab('settings');
-        env.api.openSettingsSection?.(null); // 設定首頁(分類清單 + 關於)
+        env.api.openSettingsSection?.(null); // 摺疊區全收:先看到攤在外面的基礎設定
         const body = env.nodes?.panel?.querySelector('.pmz-body');
         if (body) body.scrollTop = 0;
       },
@@ -275,7 +276,7 @@
       when: (c) => c.sidebar,
       prepare: (env) => {
         env.api.showTab('settings');
-        env.api.openSettingsSection?.('backup'); // 設定是摺疊式,收起的區裡沒有東西可框
+        env.api.openSettingsSection?.('backup'); // 摺疊區:收起時裡面沒有東西可框,先展開
         scrollTo(sectionNodes(env, 'backup')[0], 'start');
       },
       anchor: (env) => sectionNodes(env, 'backup'),
@@ -307,6 +308,8 @@
       id: 'translate',
       when: (c) => c.zhSite,
       page: true,
+      itemDemo: 'rare',
+      demoAnchor: (box) => box.querySelectorAll('.pmz-tdemo-mods .pmz-tdemo-mod'),
       anchor: () => {
         const orig = firstVisible(SEL.orig);
         return orig ? (orig.closest('.item-mod') ?? orig) : firstVisible(SEL.row);
@@ -317,6 +320,8 @@
       id: 'tail',
       when: (c) => on(c.settings.tierBadges) || on(c.settings.modFilterButtons),
       page: true,
+      itemDemo: 'rare',
+      demoAnchor: (box) => box.querySelectorAll('.pmz-tdemo-mods .pmz-tdemo-tail'),
       anchor: (env, c) => tailAnchor(c),
       body: (c) => [
         on(c.settings.tierBadges) ? tr('sb.tour.tail.badges') : null,
@@ -336,13 +341,13 @@
       },
       anchor: (env) => settingRows(env),
     },
-    { id: 'pseudo', when: (c) => on(c.settings.highlightPseudo), page: true, anchor: () => firstVisible(SEL.pseudo), miss: 'sb.tour.pseudo.miss', toggles: [T('highlightPseudo')] },
+    { id: 'pseudo', when: (c) => on(c.settings.highlightPseudo), page: true, itemDemo: 'rare', demoAnchor: (box) => box.querySelector('.pmz-tdemo-pseudo'), anchor: () => firstVisible(SEL.pseudo), miss: 'sb.tour.pseudo.miss', toggles: [T('highlightPseudo')] },
     // 複製物品只有 PoE2 國際服(content/copy-item.js:台服物品 JSON 是中文,先不做)
     { id: 'copy', when: (c) => c.game === 'poe2' && c.site === 'intl', page: true, anchor: () => firstVisible(SEL.copy), miss: 'sb.tour.copy.miss' },
     // poedb / wiki 快捷鈕:只掛國際服、預設關(content/result-links.js)。鈕平時藏著(滑過那一列才出現),
     // 看得見就框鈕,否則框它所在的那一欄(官方 refresh / searchBy 那欄)
     // 2026-12-06 起預設關也介紹,卡片裡直接給開關
-    { id: 'links', when: (c) => c.site === 'intl', page: true, anchor: () => linksAnchor(), miss: 'sb.tour.links.miss', toggles: [T('resultLinks', true)] },
+    { id: 'links', when: (c) => c.site === 'intl', page: true, itemDemo: 'unique', demoAnchor: (box) => box.querySelector('.pmz-tdemo-links') ?? box.querySelector('.pmz-tdemo-head'), anchor: () => linksAnchor(), miss: 'sb.tour.links.miss', toggles: [T('resultLinks', true)] },
     // pobb.in 中文化與 poe.ninja 雙語:2026-11-04 起在 設定 →「中文化與網站」(popup 拿掉了),框那一區
     {
       id: 'sites',
@@ -481,6 +486,7 @@
     if (r.demoUsed) postDemo('cleanup', `${r.id}-end`);
     for (const done of r.reqs.values()) done({ ok: false, why: 'ended' });
     r.root.remove();
+    try { r.env.api?.setDemo?.(false); } catch (_) { /* 側邊欄不在了 */ }
     if (r.env.api && r.saved) r.env.api.restore(r.saved);
     if (reason === 'done' || reason === 'skip') {
       chrome.storage.local.remove(STORE.pending).catch?.(() => {});
@@ -676,6 +682,7 @@
     const step = r.steps[i];
     // 頁面上的步驟:側邊欄回到導覽前的樣子(官網內容的位置就是使用者平常看到的位置)
     try {
+      r.env.api?.setDemo?.(!!step.sidebarDemo); // 書籤 / 歷史 / 物價用示範資料,其他步驟換回真的
       if (step.prepare) step.prepare(r.env);
       else if (step.page && r.env.api && r.saved) r.env.api.restore(r.saved);
     } catch (err) {
@@ -690,6 +697,7 @@
     r.next.disabled = !!step.lang && !r.ctx.langChosen;
     r.card.dataset.step = step.id;
     r.hasAnchor = null;
+    syncItemDemo(step);
     if (step.page) bringIntoView(step);
     measure();
     settle();
@@ -821,6 +829,7 @@
       try { step.prepare?.(r.env); } catch (_) { /* 切不過去就維持原樣 */ }
       renderBody(step);
       r.hasAnchor = null;
+      syncItemDemo(step);
       measure();
       settle();
     };
@@ -859,11 +868,85 @@
     try { first?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (_) { /* 舊瀏覽器 */ }
   }
 
-  function resolveAnchor(step) {
+  function realAnchor(step) {
     if (!step.anchor) return [];
     let a = null;
     try { a = step.anchor(run.env, run.ctx); } catch (_) { a = null; }
     return (Array.isArray(a) ? a : [a]).filter(Boolean);
+  }
+  // 頁面上找不到(還沒搜尋)而這一步有示範物品 → 框示範物品上對應的部分
+  function resolveAnchor(step) {
+    const real = realAnchor(step);
+    if (real.length || !run.itemDemo || !step.demoAnchor) return real;
+    const d = step.demoAnchor(run.itemDemo);
+    return (d && typeof d.length === 'number' ? [...d] : [d]).filter(Boolean);
+  }
+
+  // ── 示範物品(使用者 2026-12-06:導覽要實際展示,全新安裝時頁面上還沒有搜尋結果)──
+  // 結果列相關的步驟(中文化、詞綴尾巴、偽屬性、快捷鈕)在頁面上找不到真的結果時,畫一張示範物品卡,
+  // 聚光框框在它身上;「試試看」開關切了會照設定重畫。整張卡是導覽自己的 DOM(在 .pmz-tour 裡),
+  // 不碰官網的結果列;頁面上有真結果就不畫,框真的。
+  const EN_ORIG = ['+92 to maximum Life', '+41% to Fire Resistance', '+38 to Intelligence', '12% increased Attack Speed'];
+  const DEMO_MODS = [['m1', 'T2', 'high'], ['m2', 'T3', 'mid'], ['m3', 'T4', 'low'], ['m4', 'T1', 'high']];
+  function syncItemDemo(step) {
+    const r = run;
+    if (!r) return;
+    const want = step.itemDemo && !realAnchor(step).length ? step.itemDemo : null;
+    if (!want) {
+      r.itemDemo?.remove();
+      r.itemDemo = null;
+      return;
+    }
+    const box = r.itemDemo ?? el('div', 'pmz-tdemo');
+    box.textContent = '';
+    box.dataset.kind = want;
+    fillItemDemo(box, want, step, r.ctx);
+    if (!r.itemDemo) {
+      r.root.insertBefore(box, r.spot); // 在聚光框底下:框外的部分照樣被調暗
+      r.itemDemo = box;
+    }
+  }
+  function fillItemDemo(box, kind, step, c) {
+    const st = c.settings ?? {};
+    const unique = kind === 'unique';
+    box.classList.toggle('pmz-tdemo-unique', unique);
+    const head = el('div', 'pmz-tdemo-head');
+    const names = el('div', 'pmz-tdemo-names');
+    names.append(
+      el('div', 'pmz-tdemo-name', tr(unique ? 'sb.tour.demo.uniqueName' : 'sb.tour.demo.rareName')),
+      el('div', 'pmz-tdemo-base', tr(unique ? 'sb.tour.demo.uniqueBase' : 'sb.tour.demo.rareBase')),
+    );
+    head.appendChild(names);
+    // 快捷鈕:只有傳奇 / 寶石才有;示範時一直亮著(真的是滑過那一列才出現)
+    if (unique && st.resultLinks === true) {
+      const links = el('div', 'pmz-tdemo-links');
+      links.append(el('span', 'pmz-tdemo-link', 'W'), el('span', 'pmz-tdemo-link', 'Db'));
+      head.appendChild(links);
+    }
+    box.appendChild(head);
+    box.appendChild(el('div', 'pmz-tdemo-sep'));
+    const mods = el('div', 'pmz-tdemo-mods');
+    const rows = unique ? [['u1'], ['u2']] : DEMO_MODS;
+    const showOrig = step.id === 'translate';
+    rows.forEach(([key, tier, q], i) => {
+      const mod = el('div', 'pmz-tdemo-mod');
+      const text = el('div', 'pmz-tdemo-text');
+      text.appendChild(el('div', null, tr(`sb.tour.demo.${key}`)));
+      if (showOrig && !unique) text.appendChild(el('div', 'pmz-tdemo-orig', EN_ORIG[i]));
+      mod.appendChild(text);
+      const tail = el('div', 'pmz-tdemo-tail');
+      if (tier && on(st.tierBadges)) tail.appendChild(el('span', `pmz-tdemo-badge pmz-tdemo-q-${q}`, `${tier} ${tr(`tier.q.${q}`)}`));
+      if (!unique && on(st.modFilterButtons)) tail.append(el('span', 'pmz-tdemo-btn', '+'), el('span', 'pmz-tdemo-btn', '\u2212'));
+      if (tail.childNodes.length) mod.appendChild(tail);
+      mods.appendChild(mod);
+    });
+    box.appendChild(mods);
+    if (!unique) {
+      const ps = el('div', `pmz-tdemo-pseudo${on(st.highlightPseudo) ? ' pmz-tdemo-hl' : ''}`);
+      ps.appendChild(el('div', 'pmz-tdemo-plabel', tr('sb.tour.demo.pseudoLabel')));
+      for (const key of ['p1', 'p2']) ps.appendChild(el('div', 'pmz-tdemo-pmod', tr(`sb.tour.demo.${key}`)));
+      box.appendChild(ps);
+    }
   }
 
   // 側邊欄滑入、捲動動畫期間位置一直在變:接下來一小段時間多量幾次。
@@ -888,14 +971,16 @@
     const vw = innerWidth;
     const vh = innerHeight;
     const has = !!rect;
-    if (has !== r.hasAnchor) {
-      r.hasAnchor = has;
+    const onDemo = has && !!r.itemDemo && nodes.some((n) => r.itemDemo.contains(n));
+    const key = `${has}|${onDemo}`;
+    if (key !== r.hasAnchor) {
+      r.hasAnchor = key;
       r.root.classList.toggle('pmz-tour-dim', !has);
       r.spot.hidden = !has;
       const missKey = step.anchor && !step.noMiss ? (step.miss ?? 'sb.tour.miss') : null;
-      r.note.textContent = !has && missKey ? tr(missKey) : '';
-      r.note.hidden = has || !missKey;
-      r.card.dataset.anchor = has ? 'on' : step.anchor ? 'missing' : 'none';
+      r.note.textContent = onDemo ? tr('sb.tour.demo.note') : !has && missKey ? tr(missKey) : '';
+      r.note.hidden = onDemo ? false : has || !missKey;
+      r.card.dataset.anchor = onDemo ? 'demo' : has ? 'on' : step.anchor ? 'missing' : 'none';
     }
     let target = null;
     if (rect) {

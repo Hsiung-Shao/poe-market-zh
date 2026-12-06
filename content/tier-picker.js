@@ -294,7 +294,33 @@
     if (openPanel.el.contains(e.target) || openPanel.ctrl.contains(e.target)) return;
     closePanel();
   };
-  const onDocKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closePanel(); } };
+  // 鍵盤:↑↓ 移動目前列、Enter 選、Esc 關(2026-12-06 重新設計時加上;焦點留在原本的 select 上)
+  const onDocKey = (e) => {
+    if (!openPanel) return;
+    if (e.key === 'Escape') { e.stopPropagation(); closePanel(); return; }
+    const rows = [...openPanel.el.querySelectorAll(`.${PANEL}-row`)];
+    if (!rows.length) return;
+    const curOf = () => rows.findIndex((r) => r.classList.contains(`${PANEL}-cur`));
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      e.stopPropagation();
+      const down = e.key === 'ArrowDown';
+      let at = curOf();
+      if (at < 0) at = rows.findIndex((r) => r.classList.contains(`${PANEL}-on`));
+      const next = at < 0 ? (down ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + (down ? 1 : -1)));
+      for (const r of rows) r.classList.remove(`${PANEL}-cur`);
+      rows[next].classList.add(`${PANEL}-cur`);
+      rows[next].scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter') {
+      const at = curOf();
+      if (at < 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      rows[at].click();
+    }
+  };
   const onScroll = (e) => { if (openPanel && !openPanel.el.contains(e.target)) closePanel(); };
 
   function togglePanel(ctrl) {
@@ -318,7 +344,15 @@
     x.title = tr('tierpick.panel.close');
     x.addEventListener('click', closePanel);
     head.append(ht, x);
-    el.appendChild(head);
+    // 頂端一整塊(標題、說明、欄名)一起黏在上面,捲動時欄名不會跑掉
+    const top = document.createElement('div');
+    top.className = `${PANEL}-top`;
+    top.appendChild(head);
+    const hint = document.createElement('div');
+    hint.className = `${PANEL}-hint`;
+    hint.textContent = tr(d.inv ? 'tierpick.panel.hintMax' : 'tierpick.panel.hintMin');
+    top.appendChild(hint);
+    el.appendChild(top);
     // 點已選的那一階也照樣送 change:使用者手動改過 MIN 後,再點同一階要重新填值(使用者 2026-10-09 要求)
     const choose = (value) => {
       closePanel();
@@ -343,6 +377,16 @@
     addRow('', [['none', tr('tierpick.none')]], ` ${PANEL}-none-row`);
     const labels = familyLabels(d.fams, catNames);
     const hasNames = d.fams.some((f) => f.nm); // 任一家族有名稱就整個面板顯示名稱欄(欄位對齊)
+    // 欄名(不是可選的列,class 刻意不同)
+    const cols = document.createElement('div');
+    cols.className = `${PANEL}-cols${hasNames ? '' : ` ${PANEL}-cols-noname`}`;
+    for (const [c, key] of [['t', 'tierpick.col.tier'], ...(hasNames ? [['name', 'tierpick.col.name']] : []), ['lvl', 'tierpick.col.lvl'], ['text', 'tierpick.col.range']]) {
+      const s = document.createElement('span');
+      s.className = `${PANEL}-col-${c}`;
+      s.textContent = tr(key);
+      cols.appendChild(s);
+    }
+    top.appendChild(cols);
     d.fams.forEach((f, fi) => {
       if (d.fams.length > 1) {
         const g = document.createElement('div');
@@ -350,9 +394,16 @@
         g.textContent = labels[fi];
         el.appendChild(g);
       }
+      // 數值條:這一階的上限佔整個家族最高值的比例(一眼看出各階差多少)
+      const top1 = Math.max(...f.t.map((x) => Math.abs(tierInfo(x).hi))) || 1;
       // T 大的在上、T1 在最下(poedb 同序)
       for (let ti = f.t.length - 1; ti >= 0; ti--) {
         const t = f.t[ti];
+        const bar = document.createElement('span');
+        const fill = document.createElement('span');
+        fill.className = `${PANEL}-fill`;
+        fill.style.width = `${Math.max(6, Math.round((Math.abs(tierInfo(t).hi) / top1) * 100))}%`;
+        bar.appendChild(fill);
         const nm = f.nm?.[ti];
         const name = [];
         if (nm) {
@@ -366,12 +417,14 @@
             name.push(en);
           }
         }
+        // 前三階另外上色(T1 最亮):class 掛在列上,T 欄文字維持「T3」
         addRow(`${fi}:${ti}`, [
           ['t', `T${ti + 1}`],
           ...(hasNames ? [['name', name]] : []),
           ['lvl', String(t[0])],
           ['text', tierInfo(t).range],
-        ]);
+          ['bar', [bar]],
+        ], ti < 3 ? ` ${PANEL}-r${ti + 1}` : '');
       }
     });
     document.body.appendChild(el);

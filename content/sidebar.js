@@ -49,13 +49,6 @@
     ['cup', 'sb.about.sponsor', RAIL_LINKS.coffee],
     ['file', 'sb.about.changelog', 'https://github.com/Hsiung-Shao/poe-market-zh/blob/main/CHANGELOG.md'],
   ];
-  // 資料夾 / 書籤的色票(鍵是 i18n 的顏色名;另外可用色盤自訂任何 #rrggbb)。
-  // 都是暗底上看得清楚的中等亮度色,彼此的明度也拉開,色弱的人也分得出幾個。
-  const COLOR_SWATCHES = [
-    ['gold', '#c9a66b'], ['amber', '#d98b3a'], ['red', '#c8574d'], ['rose', '#c46a8e'],
-    ['violet', '#9a7fc9'], ['blue', '#6f9fd1'], ['teal', '#4fae9e'], ['green', '#82a95a'],
-    ['slate', '#8a95a5'], ['bone', '#d8cdb4'], ['crimson', '#9b3b32'],
-  ];
   // ── 官網 DOM 耦合點:書籤預設名稱來源(改版時優先檢查)──
   // ⚠ 只認物品搜尋框(.search-select)。2026-08-14 實測:PoE Trade Mate 原本用的
   //   `.search-bar .multiselect__single` 在現行版面抓到的是 **realm 選單**,
@@ -116,11 +109,6 @@
     sidebarTop: 45, // 開關鈕垂直位置(vh 百分比,可拖曳調整)
     keepPanelOpen: true, // 常駐維持展開:換頁後照上次的開/關與分頁還原(狀態本身存在 sidebarUi)
     dragHintDismissed: false, // 書籤分頁頂部「怎麼拖曳」提示條按過「知道了」
-    // 外觀(使用者 2026-12-06 要求):資料夾與書籤的預設顏色**刻意不同色**,一眼分得出哪個是資料夾、哪個是書籤。
-    // 個別資料夾 / 書籤可另外指定(存在資料夾 / 書籤自己的 color 欄位,M.normColor 驗證);沒指定就用這兩個。
-    folderColor: '#c9a66b',
-    bookmarkColor: '#6f9fd1',
-    bookmarkUseFolderColor: false, // 開 = 沒有個別顏色的書籤沿用所在資料夾的顏色
     lastLeague: '', // PoE1 最後看到的聯盟,設定為「自動」時當退路
     lastLeague2: '', // PoE2 同上
     // 台服各一份(聯盟名是中文,與國際服不通用;空字串 = 自動)
@@ -149,12 +137,11 @@
     siteZh: false, // pobb.in 中文化(storage siteZh;2026-11-04 起開關只在這裡,不在 popup)
     pobbPerm: null, // pobb.in 選用權限:null = 還沒查
     transStatus: null, // translation:status 的回應(翻譯資料區展開時才抓)
-    settingsOpen: null, // 設定分頁目前進到哪一區;null = 設定首頁(分類清單 + 關於)。記在 sidebarUi
+    settingsOpen: null, // 設定分頁目前展開哪一個摺疊區(一次一區;null = 全收)。記在 sidebarUi
     uiLang: 'zh', // 擴充介面語言(與 popup 共用 uiLang 鍵)
     uiLangChosen: false, // 使用者選過語言沒有(沒選 = 全新安裝,顯示選擇列)
     history: [], // 最近開過的搜尋(只記有名字的)
     historyPickId: null, // 歷史列展開「加入書籤」的那一筆
-    colorPickId: null, // 書籤列展開顏色選擇的那一筆(只放記憶體)
     tab: 'bookmarks',
     open: false,
     addFormOpen: false,
@@ -431,12 +418,71 @@
     setInterval(onUrlMaybeChanged, 1000);
   }
 
+  // ── 功能導覽的示範資料(使用者 2026-12-06:導覽要「實際展示」,全新安裝時書籤 / 歷史 / 物價都是空的)──
+  // content/tour.js 經 __pmzSidebarApi.setDemo(true) 打開:把真資料收進 demoSaved、換上示範資料;
+  // setDemo(false)(導覽結束 / 略過 / 離開頁面)原封不動換回來。
+  // ⚠ 示範期間**一律不寫 storage**:persist 直接跳過;換頁記歷史、別的分頁改書籤、物價載入回來,
+  //   都寫進 demoSaved 那份真資料。面板頂端掛「示範資料」橫條,不讓人誤會。
+  let demoSaved = null;
+  const isDemo = () => demoSaved !== null;
+  const DEMO_LEAGUE = 'Standard';
+  function demoBookmark(i, name, extra = {}) {
+    return { id: `bm-pmzdemo${i}`, name, searchId: `pmzDemo${i}`, league: DEMO_LEAGUE, type: 'search', poeVersion: POE_VER, site: SITE, pinned: false, isDone: false, createdAt: 0, ...extra };
+  }
+  function demoData() {
+    const top = { ...M.newFolder(tr('sb.demo.folder1'), '💰', null, SCOPE), id: 'fd-pmzdemo1' };
+    top.bookmarks = [
+      demoBookmark(1, tr('sb.demo.bm1'), { pinned: true }),
+      demoBookmark(2, tr('sb.demo.bm2'), { type: 'exchange' }),
+    ];
+    const child = { ...M.newFolder(tr('sb.demo.folder2'), '🗺️', top.id, SCOPE), id: 'fd-pmzdemo2' };
+    child.bookmarks = [demoBookmark(3, tr('sb.demo.bm3'))];
+    const other = { ...M.newFolder(tr('sb.demo.folder3'), '⚔️', null, SCOPE), id: 'fd-pmzdemo3' };
+    other.bookmarks = [demoBookmark(4, tr('sb.demo.bm4')), demoBookmark(5, tr('sb.demo.bm5'))];
+    return { version: M.VERSION, folders: [top, child, other] };
+  }
+  function demoHistory() {
+    const now = Date.now();
+    return [
+      [tr('sb.demo.h1'), 4], [tr('sb.demo.h2'), 25], [tr('sb.demo.h3'), 90], [tr('sb.demo.h4'), 60 * 26],
+    ].map(([name, min], i) => ({ searchId: `pmzDemoH${i}`, league: DEMO_LEAGUE, type: 'search', poeVersion: POE_VER, site: SITE, name, at: now - min * 60000 }));
+  }
+  // 物價:數字只是示範,不是行情(橫條上寫清楚)。名稱用英文原名,中文介面另給對照
+  const DEMO_PRICES = [
+    ['Mirror of Kalandra', 'Currency', 98000, 520, '卡蘭德的魔鏡'],
+    ['Divine Orb', 'Currency', 188, 400, '神聖石'],
+    ['Exalted Orb', 'Currency', 14, 300, '崇高石'],
+    ['Chaos Orb', 'Currency', 1, 900, '混沌石'],
+    ['Orb of Annulment', 'Currency', 4.5, 8, '剝離石'],
+    ['Awakened Sextant', 'Currency', 2.2, 200, '覺醒六分儀'],
+  ];
+  function setDemo(on) {
+    if (on && !demoSaved) {
+      demoSaved = { data: state.data, history: state.history, prices: state.prices, itemMap: state.itemMap, gameTab: state.gameTab };
+      state.data = demoData();
+      state.history = demoHistory();
+      state.gameTab = POE_VER;
+      state.prices = { league: DEMO_LEAGUE, list: DEMO_PRICES.map(([name, category, value, count]) => ({ name, category, value, count, ...(name === 'Mirror of Kalandra' ? { div: value / 188 } : {}) })), at: Date.now(), filter: '', openCats: new Set(['Currency']) };
+      state.itemMap = showZhNames() ? Object.fromEntries(DEMO_PRICES.map(([name, , , , zh]) => [name, zh])) : {};
+    } else if (!on && demoSaved) {
+      Object.assign(state, { data: demoSaved.data, history: demoSaved.history, prices: demoSaved.prices, itemMap: demoSaved.itemMap, gameTab: demoSaved.gameTab });
+      demoSaved = null;
+    } else {
+      return;
+    }
+    state.addFormOpen = false;
+    state.editingFolderId = null;
+    state.historyPickId = null;
+    if (state.open) render();
+  }
+
   // ── 儲存 ──
   // 每個分頁一個實例 id,寫入時蓋章;onChanged 據此辨識「自己寫的」,
   // 避免自我寫入把 state.data 換成反序列化副本。
   const INSTANCE_ID = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let saveTimer = null;
   function persist() {
+    if (isDemo()) return; // 導覽示範中:畫面上是示範資料,絕不寫回
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = null;
@@ -790,10 +836,10 @@
         return true;
       },
       setOpen: (open) => setOpen(!!open, { save: false }),
-      // 設定分頁是「首頁清單 → 子頁」:導覽要框的列只在該區的子頁裡,先進那一區;null = 回設定首頁
+      // 導覽要框摺疊區裡的列,先展開那一區(基礎區永遠展開,傳進來只是不動);null = 全部收起
       openSettingsSection: (key) => {
         if (key !== null && !SETTINGS_SECTIONS.includes(key)) return false;
-        state.settingsOpen = key;
+        if (!BASIC_SECTIONS.has(key)) state.settingsOpen = key;
         if (state.tab === 'settings') render();
         return true;
       },
@@ -815,6 +861,8 @@
         render();
         return true;
       },
+      // 導覽示範資料(見 setDemo):導覽開始時打開、結束時一定關掉
+      setDemo: (on) => setDemo(on === true),
       // 導覽裡改了 poe.ninja 授權:重查,物價分頁與設定才跟得上
       recheckPerms: () => {
         checkNinjaPermission().then(() => render()).catch(() => {});
@@ -892,7 +940,7 @@
     foldAll: 'M7 4l5 5 5-5M7 20l5-5 5 5',
     unfoldAll: 'M7 9l5-5 5 5M7 15l5 5 5-5',
     // ── 2026-12-06 外觀 / 設定首頁 / 關於 ──
-    palette: 'M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1 3.7A1.5 1.5 0 0 1 12 22zM7.5 10.5h.01M12 7.5h.01M16.5 10.5h.01',
+    bookmark: 'M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z', // 書籤列前的標記(與資料夾區分)
     chevronL: 'm15 18-6-6 6-6',
     chevronR: 'm9 18 6-6-6-6',
     globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20',
@@ -1719,88 +1767,9 @@
     return form;
   }
 
-  // ── 顏色(使用者 2026-12-06:資料夾與書籤的顏色可自由調整,且兩者要分得出來)──
-  // 實際用哪個顏色:個別指定 > (書籤沿用資料夾時)資料夾的顏色 > 外觀設定的預設
-  const folderColorOf = (folder) => M.normColor(folder?.color) ?? M.normColor(state.settings.folderColor) ?? DEFAULT_SETTINGS.folderColor;
-  function bookmarkColorOf(bm, folder) {
-    const own = M.normColor(bm?.color);
-    if (own) return own;
-    if (state.settings.bookmarkUseFolderColor === true && folder) return folderColorOf(folder);
-    return M.normColor(state.settings.bookmarkColor) ?? DEFAULT_SETTINGS.bookmarkColor;
-  }
-  const colorName = (hex) => {
-    const hit = COLOR_SWATCHES.find(([, h]) => h === M.normColor(hex));
-    return hit ? tr(`sb.color.${hit[0]}`) : tr('sb.color.custom');
-  };
-
-  // 色票選擇器:色票 + 自訂(瀏覽器色盤)+ 回復預設(可省)。
-  // ⚠ 選了只呼叫 onPick,不在這裡 render —— 資料夾改名中整頁重畫會把還沒按 Enter 的名稱吃掉(同 iconPicker)。
-  //   round = 圓形色票(書籤用圓點、資料夾用方塊,選的時候就看得出在改哪一種)
-  function colorPicker(selected, onPick, { round = false, onReset = null, resetLabel = null, hint = true } = {}) {
-    const box = el('div', 'pmz-color-picker');
-    const grid = el('div', `pmz-swatches${round ? ' pmz-swatches-round' : ''}`);
-    const cur = M.normColor(selected);
-    const mark = (btn) => {
-      grid.querySelectorAll('.pmz-swatch').forEach((b) => b.classList.remove('pmz-swatch-on'));
-      btn?.classList.add('pmz-swatch-on');
-    };
-    for (const [key, hex] of COLOR_SWATCHES) {
-      const b = el('button', 'pmz-swatch');
-      b.type = 'button';
-      b.style.setProperty('--pmz-sw', hex);
-      b.title = tr(`sb.color.${key}`);
-      b.setAttribute('aria-label', tr(`sb.color.${key}`));
-      if (cur === hex) b.classList.add('pmz-swatch-on');
-      b.addEventListener('mousedown', (e) => e.preventDefault()); // 改名中別讓輸入框失焦
-      b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        mark(b);
-        onPick(hex);
-      });
-      grid.appendChild(b);
-    }
-    // 自訂:原生色盤。label 包 input,按標籤就開色盤
-    const custom = el('label', 'pmz-swatch pmz-swatch-custom');
-    custom.title = tr('sb.color.customTip');
-    const isCustom = cur && !COLOR_SWATCHES.some(([, h]) => h === cur);
-    if (isCustom) {
-      custom.classList.add('pmz-swatch-on');
-      custom.style.setProperty('--pmz-sw', cur);
-    }
-    custom.appendChild(el('span', null, tr('sb.color.custom')));
-    const input = el('input', 'pmz-swatch-input');
-    input.type = 'color';
-    input.value = cur ?? '#c9a66b';
-    input.setAttribute('aria-label', tr('sb.color.customTip'));
-    input.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('input', () => {
-      custom.style.setProperty('--pmz-sw', input.value);
-      mark(custom);
-      onPick(input.value);
-    });
-    custom.appendChild(input);
-    grid.appendChild(custom);
-    box.appendChild(grid);
-    if (onReset) {
-      const foot = el('div', 'pmz-color-foot');
-      foot.appendChild(el('span', 'pmz-hint', hint ? tr('sb.color.defaultHint') : ''));
-      const reset = el('button', 'pmz-linkbtn', resetLabel ?? tr('sb.color.reset'));
-      reset.type = 'button';
-      reset.addEventListener('mousedown', (e) => e.preventDefault());
-      reset.addEventListener('click', (e) => {
-        e.stopPropagation();
-        mark(null);
-        onReset();
-      });
-      foot.appendChild(reset);
-      box.appendChild(foot);
-    }
-    return box;
-  }
-
   function renderBookmarkItem(folder, bm) {
+    // pmz-bm:書籤的固定樣式(藍色左邊條 + 書籤圖示),與資料夾的金色標題列一眼分得出來(使用者 2026-12-06)
     const item = el('div', 'pmz-item pmz-bm');
-    item.style.setProperty('--pmz-bc', bookmarkColorOf(bm, folder));
     item.dataset.pmzId = bm.id;
     item.dataset.pmzFolder = folder.id;
     if (bm.pinned) item.dataset.pmzPinned = '1'; // 讓位預覽靠它把空位留在同一群(釘選/未釘選)
@@ -1822,7 +1791,7 @@
     // 兩行:上面整行給名稱(側邊欄窄,名稱不該和按鈕搶寬度),下面一行放操作鈕
     const nameRow = el('div', 'pmz-item-top');
     nameRow.appendChild(gripHandle(tr('sb.bm.dragGrip')));
-    nameRow.appendChild(el('span', 'pmz-bm-dot'));
+    nameRow.appendChild(svgIcon('bookmark', 'pmz-bm-mark'));
     if (bm.pinned) nameRow.appendChild(svgIcon('pin', 'pmz-pinned-mark'));
     const name = el('span', 'pmz-item-name', (bm.type === 'exchange' ? '⇄ ' : '') + bm.name);
     name.title = `${bm.searchId ? bm.searchId : tr('sb.bm.customQuery')} / ${bm.poeVersion === 'Poe2' ? 'PoE2' : 'PoE1'}`;
@@ -1881,11 +1850,6 @@
       repBtn.disabled = !canReplace;
       acts.appendChild(repBtn);
     }
-    const picking = state.colorPickId === bm.id;
-    acts.appendChild(iconBtn('palette', tr('sb.bm.color'), () => {
-      state.colorPickId = picking ? null : bm.id;
-      render();
-    }, picking ? 'pmz-on' : ''));
     acts.appendChild(iconBtn('trash', tr('sb.bm.delete'), () => {
       confirmDialog({
         title: tr('sb.bm.deleteTitle'),
@@ -1898,34 +1862,12 @@
       });
     }, 'pmz-danger'));
     item.appendChild(acts);
-    if (picking) {
-      const pop = el('div', 'pmz-bm-colorpop');
-      pop.appendChild(el('div', 'pmz-icon-title', tr('sb.bm.colorTitle')));
-      // 只改這一列的 CSS 變數,不整頁重畫(色盤拖動時會連續觸發)
-      const apply = () => item.style.setProperty('--pmz-bc', bookmarkColorOf(bm, folder));
-      pop.appendChild(colorPicker(bm.color, (hex) => {
-        bm.color = hex;
-        persist();
-        apply();
-      }, {
-        round: true,
-        onReset: () => {
-          delete bm.color;
-          persist();
-          apply();
-        },
-      }));
-      // 色票區裡的點擊不要冒泡成「開啟書籤」,也不要開始拖曳
-      for (const ev of ['click', 'pointerdown', 'mousedown']) pop.addEventListener(ev, (e) => e.stopPropagation());
-      item.appendChild(pop);
-    }
     return item;
   }
 
   function renderFolder(entry, cur, body) {
     const { folder, depth, childCount } = entry;
     const wrap = el('div', depth ? 'pmz-folder pmz-folder-child' : 'pmz-folder');
-    wrap.style.setProperty('--pmz-c', folderColorOf(folder));
     // 讓位預覽靠這兩個屬性找「這個資料夾那一整組」(自己 + 緊跟在後的子資料夾)
     wrap.dataset.pmzWrap = folder.id;
     if (folder.parentId) wrap.dataset.pmzParent = folder.parentId;
@@ -1972,7 +1914,7 @@
       // 焦點移到下方選擇器的搜尋框不算結束改名;離開搜尋框到別處才算(見下方 pop 的 focusout)
       input.addEventListener('blur', (e) => {
         // 只認這個資料夾自己的選擇器(上方加入書籤表單也有一個)
-        if (!(wrap.contains(e.relatedTarget) && e.relatedTarget.closest('.pmz-icon-picker, .pmz-color-picker'))) done(true);
+        if (!(wrap.contains(e.relatedTarget) && e.relatedTarget.closest('.pmz-icon-picker'))) done(true);
       });
       finishEdit = done;
       head.appendChild(input);
@@ -2010,29 +1952,6 @@
         const fresh = renderIcon(icon, 'pmz-folder-icon');
         iconWrap.textContent = '';
         iconWrap.appendChild(fresh);
-      }));
-      // 資料夾顏色(與圖示同一個編輯面板;選了只改 CSS 變數,不重畫)
-      pop.appendChild(el('div', 'pmz-icon-title pmz-color-title', tr('sb.folder.color')));
-      const repaint = () => {
-        wrap.style.setProperty('--pmz-c', folderColorOf(folder));
-        // 沿用資料夾顏色的書籤跟著變
-        if (state.settings.bookmarkUseFolderColor === true) {
-          for (const n of wrap.querySelectorAll('.pmz-bm')) {
-            const b = folder.bookmarks.find((x) => x.id === n.dataset.pmzId);
-            if (b) n.style.setProperty('--pmz-bc', bookmarkColorOf(b, folder));
-          }
-        }
-      };
-      pop.appendChild(colorPicker(folder.color, (hex) => {
-        folder.color = hex;
-        persist();
-        repaint();
-      }, {
-        onReset: () => {
-          delete folder.color;
-          persist();
-          repaint();
-        },
       }));
       pop.addEventListener('focusout', (e) => {
         if (e.relatedTarget !== nameInput && !pop.contains(e.relatedTarget)) finishEdit?.(true);
@@ -2175,7 +2094,8 @@
   }
 
   function recordHistory(entry) {
-    const list = state.history.filter((h) => h.searchId !== entry.searchId);
+    const own = demoSaved ?? state; // 導覽示範中:記進真資料那份,不碰畫面上的示範歷史
+    const list = own.history.filter((h) => h.searchId !== entry.searchId);
     list.unshift({
       searchId: entry.searchId,
       league: entry.league,
@@ -2185,9 +2105,9 @@
       name: entry.name,
       at: Date.now(),
     });
-    state.history = list.slice(0, HISTORY_MAX);
-    chrome.storage.local.set({ searchHistory: state.history });
-    if (state.open && state.tab === 'history') render();
+    own.history = list.slice(0, HISTORY_MAX);
+    chrome.storage.local.set({ searchHistory: own.history });
+    if (state.open && state.tab === 'history' && !isDemo()) render();
   }
 
   function timeLabel(ts) {
@@ -2725,7 +2645,7 @@
         message: `${tr('sb.hist.clearMsg', { n: state.history.length })}\n${tr('sb.common.permanentDelete')}`,
         onOk: () => {
           state.history = [];
-          chrome.storage.local.set({ searchHistory: [] });
+          if (!isDemo()) chrome.storage.local.set({ searchHistory: [] });
           render();
         },
       });
@@ -2753,7 +2673,7 @@
       }));
       acts.appendChild(iconBtn('trash', tr('sb.hist.remove'), () => {
         state.history = state.history.filter((x) => x.searchId !== h.searchId);
-        chrome.storage.local.set({ searchHistory: state.history });
+        if (!isDemo()) chrome.storage.local.set({ searchHistory: state.history });
         render();
       }, 'pmz-danger'));
       item.appendChild(acts);
@@ -2868,15 +2788,17 @@
           : {};
       }
       const res = await chrome.runtime.sendMessage({ t: 'ninja:rates', league, force });
+      const own = demoSaved ?? state; // 導覽示範中回來的結果收進真資料那份
       if (res?.ok && Array.isArray(res.list)) {
-        state.prices = { ...state.prices, league, list: res.list, at: Date.now(), error: null };
+        own.prices = { ...own.prices, league, list: res.list, at: Date.now(), error: null };
       } else {
-        state.prices = { ...state.prices, league, error: res?.error ?? tr('sb.price.fetchFailed') };
+        own.prices = { ...own.prices, league, error: res?.error ?? tr('sb.price.fetchFailed') };
       }
     } catch (err) {
-      state.prices = { ...state.prices, league, error: String(err?.message ?? err) };
+      const own = demoSaved ?? state;
+      own.prices = { ...own.prices, league, error: String(err?.message ?? err) };
     }
-    if (state.tab === 'prices') render();
+    if (state.tab === 'prices' && !isDemo()) render();
   }
 
   function priceRow(item, divRate) {
@@ -2993,6 +2915,13 @@
   }
 
   function renderPrices(body) {
+    if (isDemo()) {
+      // 導覽示範:不看授權,直接畫示範物價(數字是假的,頂端橫條寫清楚)
+      const listWrap = el('div');
+      body.appendChild(listWrap);
+      renderPriceList(listWrap);
+      return;
+    }
     if (state.ninjaPerm === null) {
       body.appendChild(el('div', 'pmz-empty', tr('sb.price.checking')));
       checkNinjaPermission().then(() => {
@@ -3373,11 +3302,12 @@
   // 開關一律是單一切換鈕;長說明收進 ⓘ(滑過看 title)。popup 的設定畫面同時拿掉,設定只在這裡。
   // ⚠ 各區保留 data-pmz-section、各列保留 data-pmz-setting:功能導覽(content/tour.js)靠它們框位置,
   //   框之前會先呼叫 __pmzSidebarApi.openSettingsSection 展開該區。
-  // ⚠ 2026-12-06 起改成「首頁清單 → 進入子頁」(使用者要求重新設計設定頁;設計稿在 Claude Design):
-  //   state.settingsOpen = null 是首頁,= 區塊鍵就是那一區的子頁。accSection 的呼叫端不變,
-  //   由它決定畫首頁的一列還是子頁內容。子頁容器保留 data-pmz-section(功能導覽靠它框位置)。
-  const SETTINGS_SECTIONS = ['zh', 'sidebar', 'look', 'results', 'market', 'data', 'backup'];
-  const SECTION_ICONS = { zh: 'globe', sidebar: 'panel', look: 'palette', results: 'filter', market: 'coins', data: 'database', backup: 'archive' };
+  // ⚠ 2026-12-06 使用者裁定的版面:**基礎設定直接攤在外面**(語言與中文化、聯盟與物價),
+  //   其餘收成原地展開的摺疊區(一次一區,展開哪區記在 sidebarUi.settingsOpen),不做「點了切換進子頁」。
+  //   兩種區塊都掛 data-pmz-section(功能導覽靠它框位置);摺疊區的標題列另掛 data-pmz-row。
+  const SETTINGS_SECTIONS = ['zh', 'market', 'sidebar', 'results', 'data', 'backup'];
+  const BASIC_SECTIONS = new Set(['zh', 'market']);
+  const SECTION_ICONS = { zh: 'globe', sidebar: 'panel', results: 'filter', market: 'coins', data: 'database', backup: 'archive' };
 
   function infoMark(row, info) {
     if (!info) return;
@@ -3464,53 +3394,49 @@
     }, info).dataset.pmzSetting = key;
   }
 
-  // 一區:首頁畫成一列(圖示 + 標題 + 一行目前狀態的摘要 + ›),子頁畫內容。
-  // 首頁的列收在同一張卡(.pmz-nav),子頁上方有「‹ 設定」返回列。
+  // 一區:基礎區 = 永遠展開的卡片(標題 + 內容,不顯示摘要);
+  // 其他 = 摺疊區(標題列:圖示 + 標題 + 一行目前狀態的摘要 + ▾,點了原地展開 / 收起)
   function accSection(body, key, title, summary, fill) {
-    const inDetail = SETTINGS_SECTIONS.includes(state.settingsOpen);
-    if (inDetail) {
-      if (state.settingsOpen !== key) return;
-      const bar = el('div', 'pmz-subbar');
-      const back = el('button', 'pmz-back');
-      back.type = 'button';
-      back.append(svgIcon('chevronL'), el('span', null, tr('sb.set.back')));
-      back.addEventListener('click', () => {
-        state.settingsOpen = null;
-        persistUi();
-        render();
-        const b = panel.querySelector('.pmz-body');
-        if (b) b.scrollTop = 0;
-      });
-      bar.append(back, el('span', 'pmz-subbar-title', title));
-      body.appendChild(bar);
-      const box = el('div', 'pmz-card pmz-detail');
-      box.dataset.pmzSection = key;
-      fill(box);
-      body.appendChild(box);
+    if (BASIC_SECTIONS.has(key)) {
+      const card = el('div', 'pmz-card pmz-basic');
+      card.dataset.pmzSection = key;
+      const head = el('div', 'pmz-basic-head');
+      const ic = el('span', 'pmz-acc-icon');
+      ic.appendChild(svgIcon(SECTION_ICONS[key] ?? 'gear'));
+      head.append(ic, el('span', 'pmz-basic-title', title));
+      card.appendChild(head);
+      const inner = el('div', 'pmz-basic-body');
+      fill(inner);
+      card.appendChild(inner);
+      body.appendChild(card);
       return;
     }
-    let nav = body.querySelector(':scope > .pmz-nav');
-    if (!nav) {
-      nav = el('div', 'pmz-card pmz-nav');
-      body.appendChild(nav);
-    }
-    const row = el('button', 'pmz-nav-row');
-    row.type = 'button';
-    row.dataset.pmzRow = key;
-    const ic = el('span', 'pmz-nav-icon');
+    if (!body.querySelector(':scope > .pmz-more-title')) body.appendChild(el('div', 'pmz-more-title', tr('sb.set.more')));
+    const open = state.settingsOpen === key;
+    const box = el('div', `pmz-acc${open ? ' pmz-acc-open' : ''}`);
+    const head = el('button', 'pmz-acc-head');
+    head.type = 'button';
+    head.dataset.pmzRow = key;
+    head.setAttribute('aria-expanded', String(open));
+    const ic = el('span', 'pmz-acc-icon');
     ic.appendChild(svgIcon(SECTION_ICONS[key] ?? 'gear'));
-    const text = el('span', 'pmz-nav-text');
-    text.append(el('span', 'pmz-nav-title', title), el('span', 'pmz-nav-sum', summary));
-    row.append(ic, text, svgIcon('chevronR', 'pmz-nav-chev'));
-    row.title = summary;
-    row.addEventListener('click', () => {
-      state.settingsOpen = key;
+    const text = el('span', 'pmz-acc-text');
+    text.append(el('span', 'pmz-acc-title', title), el('span', 'pmz-acc-sum', summary));
+    head.append(ic, text, svgIcon('chevronR', 'pmz-acc-chev'));
+    head.title = summary;
+    head.addEventListener('click', () => {
+      state.settingsOpen = open ? null : key;
       persistUi();
       render();
-      const b = panel.querySelector('.pmz-body');
-      if (b) b.scrollTop = 0;
     });
-    nav.appendChild(row);
+    box.appendChild(head);
+    if (open) {
+      const inner = el('div', 'pmz-acc-body');
+      inner.dataset.pmzSection = key;
+      fill(inner);
+      box.appendChild(inner);
+    }
+    body.appendChild(box);
   }
 
   // 設定首頁底部的「關於」:名稱、版本(一律讀 manifest)、外部連結
@@ -3601,7 +3527,7 @@
       render();
       return;
     }
-    const sum = panel?.querySelector('[data-pmz-row="data"] .pmz-nav-sum');
+    const sum = panel?.querySelector('[data-pmz-row="data"] .pmz-acc-sum');
     if (sum) sum.textContent = transSummary();
   }
 
@@ -3664,7 +3590,6 @@
 
   function renderSettings(body) {
     const zhUi = state.uiLangChosen && state.uiLang === 'zh';
-    const inDetail = SETTINGS_SECTIONS.includes(state.settingsOpen);
 
     // ── 1. 中文化與網站 ──
     // 交易站中文化 / 雙語:台服頁面本身就是中文(拔掉,使用者裁定);English 與還沒選語言時也不翻。
@@ -3745,56 +3670,9 @@
       }
     });
 
-    // ── 2. 側邊欄 ──
     const s = state.settings;
-    accSection(body, 'sidebar', tr('sb.set.section.sidebar'), sumJoin([
-      tr(s.sidebarSide === 'left' ? 'sb.set.sum.left' : 'sb.set.sum.right'),
-      tr('sb.set.sum.keepOpen', { v: onText(s.keepPanelOpen !== false) }),
-      tr('sb.set.sum.bulk', { v: onText(s.bulkSellers === true) }),
-    ]), (box) => {
-      segRow(box, tr('sb.set.position'), [['left', tr('sb.set.left')], ['right', tr('sb.set.right')]],
-        (val) => s.sidebarSide === val,
-        (val) => {
-          s.sidebarSide = val;
-          persistSettings();
-          applySide();
-          render();
-        });
-      switchRow(box, tr('sb.set.showSidebar'), true, () => {
-        chrome.storage.local.set({ sidebarEnabled: false });
-        setSidebarVisible(false);
-      }, tr('sb.set.showSidebar.info'));
-      // 關掉 = 回到舊行為:每次開頁面板都是收合的。開關本身存 settings(偏好),
-      // 「上次是開是關」存 sidebarUi(狀態)—— 兩者分開,關掉再打開也不會遺失上次的狀態。
-      settingToggle(box, 'keepPanelOpen', tr('sb.set.keepPanelOpen'), null, tr('sb.set.keepPanelOpen.info'));
-      settingToggle(box, 'autoInstantBuyout', tr('sb.set.autoInstantBuyout'), null, tr('sb.set.autoInstantBuyout.info'));
-      // 大量賣家分頁:關掉時 rail 鈕與分頁即時藏起來(render → updateRail 依 tabEnabled)
-      settingToggle(box, 'bulkSellers', tr('sb.set.bulkSellers'), null, tr('sb.set.bulkSellers.info'));
-    });
 
-    // ── 外觀(2026-12-06):資料夾 / 書籤的預設顏色 ──
-    accSection(body, 'look', tr('sb.set.sec.look'), tr('sb.set.sum.look', {
-      folder: colorName(s.folderColor),
-      bm: s.bookmarkUseFolderColor === true ? tr('sb.set.sum.lookFollow') : colorName(s.bookmarkColor),
-    }), (box) => renderLook(box));
-
-    // ── 3. 結果列與篩選 ──
-    const RESULT_KEYS = [
-      ['highlightPseudo', 'sb.set.highlightPseudo', applyPseudoHighlight], // 即時生效,不必重整
-      // 詞綴 ＋/− 按鈕、階級徽章、快捷鈕、階級選單:各自的 content script 監聽 storage 的 settings 即時切換,這裡只負責存
-      ['modFilterButtons', 'sb.set.modFilterButtons'],
-      ['tierBadges', 'sb.set.tierBadges'],
-      ['resultLinks', 'sb.set.resultLinks'],
-      ['tierPicker', 'sb.set.tierPicker'],
-    ];
-    const enabledShort = RESULT_KEYS.filter(([k]) => (k === 'resultLinks' ? s[k] === true : s[k] !== false)).map(([k]) => tr(`sb.set.short.${k}`));
-    accSection(body, 'results', tr('sb.set.sec.results'),
-      enabledShort.length ? enabledShort.join(' · ') : tr('sb.set.sum.allOff'),
-      (box) => {
-        for (const [key, label, after] of RESULT_KEYS) settingToggle(box, key, tr(label), after, tr(`${label}.info`));
-      });
-
-    // ── 4. 聯盟與物價 ──
+    // ── 2. 聯盟與物價(基礎,攤在外面)──
     // 聯盟:物價與書籤共用。空字串 = 自動(物價用 poe.ninja 最新、書籤用目前頁面)
     // ⚠ **每款一份**:兩款的聯盟名不同,共用一個欄位會讓另一款開出空搜尋。
     //   這個下拉改的是**目前頁面那一款**的設定,標題也寫清楚是哪一款。
@@ -3868,6 +3746,49 @@
       }
     });
 
+    // ── 以下收成摺疊區 ──
+    // ── 3. 側邊欄 ──
+    accSection(body, 'sidebar', tr('sb.set.section.sidebar'), sumJoin([
+      tr(s.sidebarSide === 'left' ? 'sb.set.sum.left' : 'sb.set.sum.right'),
+      tr('sb.set.sum.keepOpen', { v: onText(s.keepPanelOpen !== false) }),
+      tr('sb.set.sum.bulk', { v: onText(s.bulkSellers === true) }),
+    ]), (box) => {
+      segRow(box, tr('sb.set.position'), [['left', tr('sb.set.left')], ['right', tr('sb.set.right')]],
+        (val) => s.sidebarSide === val,
+        (val) => {
+          s.sidebarSide = val;
+          persistSettings();
+          applySide();
+          render();
+        });
+      switchRow(box, tr('sb.set.showSidebar'), true, () => {
+        chrome.storage.local.set({ sidebarEnabled: false });
+        setSidebarVisible(false);
+      }, tr('sb.set.showSidebar.info'));
+      // 關掉 = 回到舊行為:每次開頁面板都是收合的。開關本身存 settings(偏好),
+      // 「上次是開是關」存 sidebarUi(狀態)—— 兩者分開,關掉再打開也不會遺失上次的狀態。
+      settingToggle(box, 'keepPanelOpen', tr('sb.set.keepPanelOpen'), null, tr('sb.set.keepPanelOpen.info'));
+      settingToggle(box, 'autoInstantBuyout', tr('sb.set.autoInstantBuyout'), null, tr('sb.set.autoInstantBuyout.info'));
+      // 大量賣家分頁:關掉時 rail 鈕與分頁即時藏起來(render → updateRail 依 tabEnabled)
+      settingToggle(box, 'bulkSellers', tr('sb.set.bulkSellers'), null, tr('sb.set.bulkSellers.info'));
+    });
+
+    // ── 4. 結果列與篩選 ──
+    const RESULT_KEYS = [
+      ['highlightPseudo', 'sb.set.highlightPseudo', applyPseudoHighlight], // 即時生效,不必重整
+      // 詞綴 ＋/− 按鈕、階級徽章、快捷鈕、階級選單:各自的 content script 監聽 storage 的 settings 即時切換,這裡只負責存
+      ['modFilterButtons', 'sb.set.modFilterButtons'],
+      ['tierBadges', 'sb.set.tierBadges'],
+      ['resultLinks', 'sb.set.resultLinks'],
+      ['tierPicker', 'sb.set.tierPicker'],
+    ];
+    const enabledShort = RESULT_KEYS.filter(([k]) => (k === 'resultLinks' ? s[k] === true : s[k] !== false)).map(([k]) => tr(`sb.set.short.${k}`));
+    accSection(body, 'results', tr('sb.set.sec.results'),
+      enabledShort.length ? enabledShort.join(' · ') : tr('sb.set.sum.allOff'),
+      (box) => {
+        for (const [key, label, after] of RESULT_KEYS) settingToggle(box, key, tr(label), after, tr(`${label}.info`));
+      });
+
     // ── 5. 翻譯資料(原 popup 的建置狀態與清除快取;English 沒有中文資料可言)──
     if (zhUi && !IS_TW) {
       if (!state.transStatus) loadTransStatus();
@@ -3899,62 +3820,8 @@
     if (state.dataMsg) {
       body.appendChild(el('div', state.dataMsg.ok ? 'pmz-ok' : 'pmz-error', state.dataMsg.text));
     }
-    if (inDetail) body.appendChild(el('div', 'pmz-hint pmz-detail-foot', tr('sb.set.reloadHint')));
-    else renderAbout(body);
-  }
-
-  // 設定 → 外觀:兩個預設顏色、書籤沿用資料夾顏色、清除個別顏色
-  function renderLook(box) {
-    const s = state.settings;
-    const colorRow = (key, label, info, round) => {
-      const wrap = el('div', 'pmz-setting-block');
-      wrap.dataset.pmzSetting = key;
-      const row = el('div', 'pmz-setting-row');
-      row.appendChild(el('span', null, label));
-      infoMark(row, info);
-      const chip = el('span', `pmz-color-chip${round ? ' pmz-color-chip-round' : ''}`);
-      chip.style.setProperty('--pmz-sw', M.normColor(s[key]) ?? DEFAULT_SETTINGS[key]);
-      row.appendChild(chip);
-      wrap.appendChild(row);
-      const save = (hex) => {
-        s[key] = M.normColor(hex) ?? DEFAULT_SETTINGS[key];
-        chip.style.setProperty('--pmz-sw', s[key]);
-        persistSettings();
-      };
-      wrap.appendChild(colorPicker(s[key], save, { round, hint: false, onReset: () => save(DEFAULT_SETTINGS[key]), resetLabel: tr('sb.color.resetDefault') }));
-      box.appendChild(wrap);
-    };
-    colorRow('folderColor', tr('sb.set.folderColor'), tr('sb.set.folderColor.info'), false);
-    colorRow('bookmarkColor', tr('sb.set.bookmarkColor'), tr('sb.set.bookmarkColor.info'), true);
-    // ⚠ 用 === true 判斷(預設關),settingToggle 是「!== false = 開」,不能直接用
-    switchRow(box, tr('sb.set.bookmarkUseFolderColor'), s.bookmarkUseFolderColor === true, (on) => {
-      s.bookmarkUseFolderColor = on;
-      persistSettings();
-      render();
-    }, tr('sb.set.bookmarkUseFolderColor.info')).dataset.pmzSetting = 'bookmarkUseFolderColor';
-    const n = state.data.folders.reduce((acc, f) => acc + (f.color ? 1 : 0) + (f.bookmarks ?? []).filter((b) => b.color).length, 0);
-    const clearRow = el('div', 'pmz-setting-row');
-    clearRow.appendChild(el('span', null, tr('sb.set.clearColors', { n })));
-    infoMark(clearRow, tr('sb.set.clearColors.info'));
-    const clearBtn = el('button', 'pmz-act pmz-danger', tr('sb.set.clearColors.btn'));
-    clearBtn.type = 'button';
-    clearBtn.disabled = !n;
-    clearBtn.addEventListener('click', () => {
-      confirmDialog({
-        title: tr('sb.set.clearColors.title'),
-        message: tr('sb.set.clearColors.msg', { n }),
-        onOk: () => {
-          for (const f of state.data.folders) {
-            delete f.color;
-            for (const b of f.bookmarks ?? []) delete b.color;
-          }
-          persist();
-          render();
-        },
-      });
-    });
-    clearRow.appendChild(clearBtn);
-    box.appendChild(clearRow);
+    body.appendChild(el('div', 'pmz-hint pmz-detail-foot', tr('sb.set.reloadHint')));
+    renderAbout(body);
   }
 
   // 備份與匯入 + 進階(內容與 2026-11-04 之前相同,只是收進摺疊的一區)
@@ -4113,10 +3980,11 @@
     applyShellText(); // 介面語言可能在外殼建好後才切換
     updateRail(); // 面板內切分頁時 rail 的高亮也要跟著走
     // 設定首頁底部的「關於」已經有版本,首頁就不重複;子頁看不到關於,版本留在右上角
-    panel.querySelector('.pmz-header-version').hidden = state.tab !== 'settings' || !SETTINGS_SECTIONS.includes(state.settingsOpen);
+    panel.querySelector('.pmz-header-version').hidden = true; // 版本號改在設定最下方的「關於」
     const body = panel.querySelector('.pmz-body');
     body.textContent = '';
     renderLangChooser(body);
+    if (isDemo() && ['bookmarks', 'history', 'prices'].includes(state.tab)) body.appendChild(el('div', 'pmz-demo-banner', tr('sb.demo.banner')));
     if (state.tab === 'bookmarks') renderBookmarks(body);
     else if (state.tab === 'history') renderHistory(body);
     else if (state.tab === 'prices') renderPrices(body);
@@ -4236,7 +4104,7 @@
     handledOpenReq = req;
     chrome.storage.local.remove('openSettingsReq').catch(() => {});
     state.tab = 'settings';
-    state.settingsOpen = null; // 從工具列圖示打開一律回到設定首頁(分類清單)
+    state.settingsOpen = null; // 從工具列圖示打開:摺疊區全收,先看到基礎設定
     setOpen(true);
     render();
   }
@@ -4279,7 +4147,7 @@
       if (state.open && state.tab === 'settings') {
         const before = `${state.pobbPerm}|${state.ninjaPerm}`;
         Promise.all([checkPobbPermission(), checkNinjaPermission()]).then(() => {
-          if (`${state.pobbPerm}|${state.ninjaPerm}` !== before && state.settingsOpen === 'zh') render();
+          if (`${state.pobbPerm}|${state.ninjaPerm}` !== before && state.tab === 'settings') render();
         }).catch(() => {});
       }
     });
@@ -4317,6 +4185,10 @@
       if (!changes.bookmarkData) return;
       const incoming = changes.bookmarkData.newValue;
       if (!incoming || incoming._writer === INSTANCE_ID) return;
+      if (demoSaved) {
+        demoSaved.data = M.migrate(incoming); // 導覽示範中:更新真資料那份,示範結束換回來時就是最新的
+        return;
+      }
       state.data = M.migrate(incoming);
       if (state.open) render();
     });
