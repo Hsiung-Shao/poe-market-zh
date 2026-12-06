@@ -404,10 +404,11 @@
 
 /* 書籤資料夾(仿參考介面的資料夾標題列)
    資料夾與書籤刻意長得不一樣(使用者 2026-12-06:一眼看出哪個是資料夾、哪個是書籤;不開放自訂顏色):
-   資料夾 = 金色外框 + 實心暗金標題列 + 小型大寫的金色名稱;書籤 = 藍色左邊條 + 藍色書籤圖示(見檔尾 .pmz-bm)。 */
+   使用者給的參考圖:資料夾 = 鋼藍實心標題列 + 淺藍框;書籤 = 古銅實心塊(見檔尾 .pmz-bm)。
+   冷色(藍)對暖色(棕)、兩者都是實心底,不靠細線也分得出來。 */
 .pmz-folder {
   margin: 10px 0;
-  border: 1px solid #6b5530;
+  border: 1px solid #4d7097;
   border-radius: 5px;
   overflow: hidden;
 }
@@ -417,13 +418,16 @@
   gap: 8px;
   padding: 9px 10px;
   cursor: pointer;
-  background: #33281a;
+  background: #1f3a58;
 }
-.pmz-folder-head:hover { background: #3f3220; }
+.pmz-folder-head:hover { background: #28496d; }
+.pmz-folder-head .pmz-caret { color: #a9c3df; }
+.pmz-folder-head .pmz-iconact { color: #a9c3df; }
+.pmz-folder-head .pmz-iconact:hover { background: #33587f; color: #ffffff; }
 .pmz-caret { width: 14px; color: #a99a7c; font-size: 12px; }
 .pmz-folder-name {
   flex: 1;
-  color: #e9cf98;
+  color: #eef4fb;
   font-size: 14px;
   font-variant: small-caps;
   letter-spacing: 0.6px;
@@ -434,12 +438,12 @@
 }
 .pmz-folder-count {
   font-size: 11px;
-  color: #a99a7c;
-  background: rgba(0, 0, 0, 0.45);
+  color: #cfe0f2;
+  background: rgba(0, 0, 0, 0.35);
   border-radius: 9px;
   padding: 1px 8px;
 }
-.pmz-folder-body { padding: 4px 8px 8px; background: #1a1612; }
+.pmz-folder-body { padding: 4px 8px 8px; background: #15130f; }
 .pmz-folder-save {
   width: 100%;
   margin-top: 6px;
@@ -1054,12 +1058,15 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 
 /* 階級面板(點「≈T▾」開,掛在 document.body;使用者 2026-10-09 要求像 poedb 一階一列,T 大的在上)。
    2026-12-06 重新設計(使用者要求):配色改成與側邊欄同一套暗金;頂端黏著標題、說明與欄名;
-   前三階的 T 上色(T1 最亮);家族之間裝備類別不同時,頂端一排裝備類別頁籤,一次只看一類(數值條試過、使用者裁定多餘);
+   前三階的 T 上色(T1 最亮);家族之間裝備類別不同時,左側一欄裝備類別側欄,一次只看一類
+   (數值條、頂端頁籤都試過,使用者裁定:數值條多餘、類別用側欄);
    目前選的那階左邊綠條 + ✓;↑↓ / Enter 可用鍵盤選。原生 select 仍疊在「≈T▾」上當值的來源。 */
 .pmz-tier-pick-panel {
   position: fixed;
   z-index: 10001;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #14100c;
   border: 1px solid #6b5530;
   border-radius: 8px;
@@ -1067,7 +1074,11 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
   font: 13px/1.4 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
   color: #cfc3a8;
 }
-.pmz-tier-pick-panel-top { position: sticky; top: 0; z-index: 1; background: #211b14; border-bottom: 1px solid #4a3f2f; }
+.pmz-tier-pick-panel-top { flex: none; background: #211b14; border-bottom: 1px solid #4a3f2f; }
+/* 下半部:左側裝備類別側欄(有才出現)+ 階級表,各自捲動 */
+.pmz-tier-pick-panel-main { flex: 1; min-height: 0; display: flex; }
+.pmz-tier-pick-panel-list { flex: 1; min-width: 0; overflow-y: auto; }
+.pmz-tier-pick-panel-cols { position: sticky; top: 0; z-index: 1; background: #1a1510; }
 .pmz-tier-pick-panel-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 2px; color: #ffe8b8; font-size: 14px; font-weight: 700; }
 .pmz-tier-pick-panel-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pmz-tier-pick-panel-close {
@@ -1087,7 +1098,7 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 /* 欄名與每一列用同一組欄寬:T 44 | 名稱 120 | 等級 40 | 範圍(剩下) */
 .pmz-tier-pick-panel-cols,
 .pmz-tier-pick-panel-row { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
-.pmz-tier-pick-panel-cols { min-height: 26px; border-top: 1px solid #33291d; font-size: 11px; color: #8a7f68; letter-spacing: .4px; }
+.pmz-tier-pick-panel-cols { min-height: 26px; border-bottom: 1px solid #33291d; font-size: 11px; color: #8a7f68; letter-spacing: .4px; }
 .pmz-tier-pick-panel-col-t, .pmz-tier-pick-panel-t { flex: 0 0 44px; }
 .pmz-tier-pick-panel-col-name, .pmz-tier-pick-panel-name { flex: 0 0 120px; min-width: 0; }
 .pmz-tier-pick-panel-col-lvl, .pmz-tier-pick-panel-lvl { flex: 0 0 40px; text-align: right; }
@@ -1137,19 +1148,32 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 .pmz-tier-pick-panel-lvl { color: #8a7f68; font-variant-numeric: tabular-nums; }
 .pmz-tier-pick-panel-text { color: #ffe8b8; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pmz-tier-pick-panel [hidden] { display: none !important; }
-/* 裝備類別頁籤(家族之間類別不同才有) */
-.pmz-tier-pick-panel-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
-.pmz-tier-pick-panel-tab {
-  padding: 3px 10px;
-  border: 1px solid #4a3f2f;
-  border-radius: 12px;
+/* 裝備類別側欄(家族之間類別不同才有):一類一列,選中的金色左條 */
+.pmz-tier-pick-panel-side {
+  flex: 0 0 116px;
+  overflow-y: auto;
+  padding: 6px 0;
   background: #1a1510;
-  color: #a99a7c;
-  font: 12px/18px "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
-  cursor: pointer;
+  border-right: 1px solid #33291d;
 }
-.pmz-tier-pick-panel-tab:hover { border-color: #c9a66b; color: #ffe8b8; }
-.pmz-tier-pick-panel-tab.pmz-tier-pick-panel-tab-on { background: #c9a66b; border-color: #c9a66b; color: #14100c; font-weight: 600; }
+.pmz-tier-pick-panel-tab {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px 7px 11px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: #a99a7c;
+  font: 13px/1.3 "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pmz-tier-pick-panel-tab:hover { background: #2a241c; color: #ffe8b8; }
+.pmz-tier-pick-panel-tab.pmz-tier-pick-panel-tab-on { border-left-color: #c9a66b; background: #2a241c; color: #ffe8b8; font-weight: 600; }
 
 /* ── 功能導覽(content/tour.js)──
    整組 append 到 document.body(不進 .pmz-body:render() 會清空它)。z-index 高於 rail(9999)、
@@ -1335,14 +1359,15 @@ html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline
 .resultset .row .pmz-seller-badge:hover { border-color: #debe84; color: #ffe8b8; background: #2a241c; }
 .resultset .row .pmz-seller-badge:focus-visible { outline: 2px solid #c9a66b; outline-offset: 1px; }
 
-/* ── 書籤的固定樣式(2026-12-06):藍色左邊條 + 書籤圖示,與金色的資料夾標題列對比 ──
+/* ── 書籤的固定樣式(2026-12-06,使用者參考圖):古銅實心塊 + 書籤圖示,與鋼藍的資料夾標題列對比 ──
    只套在書籤(.pmz-bm),歷史 / 物價也用 .pmz-item,維持原樣。 */
-.pmz-item.pmz-bm {
-  border-left: 3px solid #5b8cc4;
-  padding-left: 8px;
-}
-.pmz-item.pmz-bm:hover { border-color: #6f9fd1; border-left-color: #8fb6e2; background: #1f2229; }
-.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #6f9fd1; fill: #6f9fd1; fill-opacity: 0.25; }
+.pmz-item.pmz-bm { background: #5a4630; border-color: #6f5a3f; }
+.pmz-item.pmz-bm:hover { background: #6a5339; border-color: #c9a66b; }
+.pmz-item.pmz-bm .pmz-item-name { color: #f6ead2; font-variant: small-caps; letter-spacing: 0.3px; }
+.pmz-item.pmz-bm .pmz-iconact, .pmz-item.pmz-bm .pmz-grip { color: #d6c29c; }
+.pmz-item.pmz-bm .pmz-iconact:hover { background: #7a6243; color: #ffffff; }
+.pmz-item.pmz-bm .pmz-iconact.pmz-on, .pmz-item.pmz-bm .pmz-pinned-mark { color: #ffe08a; }
+.pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #ecd7a8; fill: #ecd7a8; fill-opacity: 0.3; }
 
 /* ── 功能導覽 2026-12-06:第一步選語言、步驟裡的「試試看」開關(content/tour.js)── */
 .pmz-tour-langs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }

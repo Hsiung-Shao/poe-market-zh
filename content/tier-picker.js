@@ -346,7 +346,7 @@
     x.title = tr('tierpick.panel.close');
     x.addEventListener('click', closePanel);
     head.append(ht, x);
-    // 頂端一整塊(標題、說明、欄名)一起黏在上面,捲動時欄名不會跑掉
+    // 版面(2026-12-06):上 = 標題 + 說明(固定);下 = [左側裝備類別側欄] + 階級表(各自捲動,欄名黏在表頂)
     const top = document.createElement('div');
     top.className = `${PANEL}-top`;
     top.appendChild(head);
@@ -355,6 +355,12 @@
     hint.textContent = tr(d.inv ? 'tierpick.panel.hintMax' : 'tierpick.panel.hintMin');
     top.appendChild(hint);
     el.appendChild(top);
+    const main = document.createElement('div');
+    main.className = `${PANEL}-main`;
+    const list = document.createElement('div');
+    list.className = `${PANEL}-list`;
+    main.appendChild(list);
+    el.appendChild(main);
     // 點已選的那一階也照樣送 change:使用者手動改過 MIN 後,再點同一階要重新填值(使用者 2026-10-09 要求)
     const choose = (value) => {
       closePanel();
@@ -376,7 +382,7 @@
       r.addEventListener('click', () => choose(value));
       parent.appendChild(r);
     };
-    addRow(el, '', [['none', tr('tierpick.none')]], ` ${PANEL}-none-row`);
+    addRow(list, '', [['none', tr('tierpick.none')]], ` ${PANEL}-none-row`);
     const hasNames = d.fams.some((f) => f.nm); // 任一家族有名稱就整個面板顯示名稱欄(欄位對齊)
     // 欄名(不是可選的列,class 刻意不同)
     const cols = document.createElement('div');
@@ -387,11 +393,12 @@
       s.textContent = tr(key);
       cols.appendChild(s);
     }
-    top.appendChild(cols);
+    list.insertBefore(cols, list.firstChild);
 
     // ── 依裝備分類(使用者 2026-12-06:數值條拿掉,改成依裝備類別切換)──
     // 家族之間只要裝備類別不同(還沒選物品類別時最常見:項鍊 / 鞋子 / 手套一組、腰帶 / 頭盔一組…),
-    // 頂端放一排裝備類別頁籤,一次只看一個類別的階級表;類別相同、只差前後綴 / 變體時照舊分組列出。
+    // 面板左側放裝備類別側欄(使用者同日:頂端一排頁籤 → 改成側欄),一次只看一個類別的階級表;
+    // 類別相同、只差前後綴 / 變體時沒有側欄,照舊分組列出。
     // 列一律全部建好、切頁籤只切 hidden(選值 `家族:階` 不變,鍵盤也只走看得見的列)。
     const catList = [];
     for (const f of d.fams) for (const c of f.cats) if (!catList.includes(c)) catList.push(c);
@@ -427,7 +434,7 @@
           ['text', tierInfo(t).range],
         ], ti < 3 ? ` ${PANEL}-r${ti + 1}` : '');
       }
-      el.appendChild(box);
+      list.appendChild(box);
       famBoxes.push({ f, box, g });
     });
     // 某個類別要顯示的家族;分組標題只寫看得見的那幾組彼此不同的地方(類別已經在頁籤上)
@@ -448,8 +455,9 @@
     const tabs = [];
     if (useTabs) {
       const bar = document.createElement('div');
-      bar.className = `${PANEL}-tabs`;
+      bar.className = `${PANEL}-side`;
       bar.setAttribute('role', 'tablist');
+      bar.setAttribute('aria-orientation', 'vertical');
       for (const c of catList) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -462,12 +470,13 @@
           lastCat.set(d.statId, c);
           showCat(c);
           for (const r of el.querySelectorAll(`.${PANEL}-cur`)) r.classList.remove(`${PANEL}-cur`);
-          el.scrollTop = 0;
+          list.scrollTop = 0;
         });
         bar.appendChild(b);
         tabs.push(b);
       }
-      top.insertBefore(bar, cols);
+      main.insertBefore(bar, list);
+      el.classList.add(`${PANEL}-split`);
     }
     // 先開哪個類別:目前選的那一階所在的家族 > 這條上次看的類別 > 第一個
     const picked = /^(\d+):/.exec(sel.value);
@@ -482,7 +491,7 @@
     const r = ctrl.getBoundingClientRect?.() ?? { left: 0, top: 0, bottom: 0 };
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
-    const w = Math.min(560, vw - 16);
+    const w = Math.min(useTabs ? 680 : 560, vw - 16);
     el.style.width = `${w}px`;
     const p = placePanel(r, el.scrollHeight || 0, vw, vh, w);
     el.style.left = `${p.left}px`;
