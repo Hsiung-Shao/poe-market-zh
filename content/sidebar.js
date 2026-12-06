@@ -695,6 +695,12 @@
       'M19.45 10.49L21.92 10.7L21.92 13.3L19.45 13.51L18.33 16.2L19.93 18.09L18.09 19.93L16.2 18.33L13.51 19.45L13.3 21.92L10.7 21.92L10.49 19.45L7.8 18.33L5.91 19.93L4.07 18.09L5.67 16.2L4.55 13.51L2.08 13.3L2.08 10.7L4.55 10.49L5.67 7.8L4.07 5.91L5.91 4.07L7.8 5.67L10.49 4.55L10.7 2.08L13.3 2.08L13.51 4.55L16.2 5.67L18.09 4.07L19.93 5.91L18.33 7.8z',
       'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     ],
+    // 問號圈:功能導覽(重新播放)
+    help: [
+      'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+      'M9.6 9.3a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.2-2.5 3.8',
+      'M12 17h.01',
+    ],
     // 咖啡杯:杯身、把手、兩縷蒸氣、杯墊
     coffee: [
       'M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z',
@@ -769,7 +775,11 @@
     if (railBtns.prices) rail.appendChild(railBtns.prices);
     rail.appendChild(railBtns.bulk);
     // 分隔線只在收合時看得到;開啟(全高)時改由 spacer 把贊助/Discord 推到底部
-    rail.append(railBtns.settings, el('div', 'pmz-rail-sep'), el('div', 'pmz-rail-spacer'));
+    // 功能導覽重播(content/tour.js):2026-12-06 使用者要「擺到更明顯的地方」,從設定 → 進階 搬到直立欄,
+    // 收合時也看得到。不需要 tourPending:按了就跑,結束後面板還原
+    railBtns.tour = railBtn('help', 'sb.set.tourReplay', () => globalThis.__pmzTour?.start({ replay: true }));
+    railBtns.tour.classList.add('pmz-tour-replay');
+    rail.append(railBtns.settings, railBtns.tour, el('div', 'pmz-rail-sep'), el('div', 'pmz-rail-spacer'));
     for (const [icon, titleKey, href] of [
       ['coffee', 'sb.rail.coffee', RAIL_LINKS.coffee],
       ['discord', 'sb.rail.discord', RAIL_LINKS.discord],
@@ -3956,14 +3966,6 @@
 
     // 進階
     body.appendChild(el('div', 'pmz-sub-title', tr('sb.set.section.advanced')));
-    // 功能導覽重播(content/tour.js)。不需要 tourPending:按了就跑,結束後面板還原回這個設定分頁
-    const tourRow = el('div', 'pmz-setting-row');
-    tourRow.appendChild(el('span', null, tr('sb.set.tourLabel')));
-    const replay = el('button', 'pmz-act pmz-tour-replay', tr('sb.set.tourReplay'));
-    replay.type = 'button';
-    replay.addEventListener('click', () => globalThis.__pmzTour?.start({ replay: true }));
-    tourRow.appendChild(replay);
-    body.appendChild(tourRow);
     // 舊網址(只在真的有舊書籤時才出現)
     const legacy = legacyBookmarks();
     if (legacy.length) {

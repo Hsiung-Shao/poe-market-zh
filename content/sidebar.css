@@ -1261,7 +1261,8 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 .pmz-tour.pmz-tour-still .pmz-tour-spot,
 .pmz-tour.pmz-tour-still .pmz-tour-card { transition: none; }
 /* 設定 → 進階 的「重新播放導覽」(content/sidebar.js) */
-.pmz-tour-replay { margin-left: auto; flex: none; }
+/* 直立欄的「?」重播導覽(2026-12-06 從設定搬出來,要明顯):亮金 + 細金框,與其他圖示區隔 */
+.pmz-rail-btn.pmz-tour-replay { color: #ffe8b8; box-shadow: inset 0 0 0 1px #6b5530; }
 
 /* ── 大量賣家分頁(content/sidebar.js renderBulk)──
    同一賣家 ≥2 筆上架的分組;配色沿用側邊欄暗金風(底 #14100c / 卡 #211b14 / 框 #4a3f2f / 金 #c9a66b)。 */

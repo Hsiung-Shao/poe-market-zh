@@ -796,6 +796,13 @@
     });
   } catch (_) { /* 沒有 chrome.storage(離線驗證殼)就維持預設:開、中文 */ }
 
+  // 給導覽用(content/tour.js「詞綴階級選單」那步):把示範列的面板打開展示,離開那步再關
+  globalThis.__pmzTierPanel = {
+    open(ctrl) { if (ctrl && openPanel?.ctrl !== ctrl) togglePanel(ctrl); return !!openPanel; },
+    close: () => closePanel(),
+    panel: () => openPanel?.el ?? null,
+  };
+
   // 供離線驗證腳本呼叫真正的實作(不另外複製一份,避免測試與實機分歧)
   globalThis.__pmzTierPickerInternals = {
     tierInfo, computeValue, excludedReason, familiesFor, familyLabels, isPartial, variantLabel,

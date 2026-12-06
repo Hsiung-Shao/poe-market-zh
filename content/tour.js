@@ -73,7 +73,7 @@
     pseudo: '.item-mod--pseudo',
     copy: 'button.copy.pmz-copy-on', // content/copy-item.js 放出來的 PoE2 複製鈕
     links: '.pmz-wiki-links', // content/result-links.js 的 poedb / wiki 快捷鈕(平時藏、滑過那一列才出現)
-    replay: '.pmz-tour-replay', // sidebar.js 設定 → 進階 的重播鈕
+    replay: '.pmz-tour-replay', // sidebar.js 直立欄的「?」重播鈕(2026-12-06 從設定 → 進階 搬過來)
   };
   // sidebar.js 設定列 / 區塊標題上的穩定屬性(不靠文字、不靠 class 順序)
   const SETTING_ATTR = 'data-pmz-setting';
@@ -170,10 +170,33 @@
     return row && row.getAttribute('data-pmz-stat-id') === f.statId ? row : null;
   }
   // 階級選單:示範列(連同列上的 ≈T▾);沒有示範列就框第一個看得見的選單
+  // 2026-12-06 起示範時把階級清單打開(使用者:導覽沒有展示清單的樣子),聚光框連清單一起框
   function tierPickAnchor() {
+    const panel = globalThis.__pmzTierPanel?.panel?.();
+    const extra = panel && visibleRect(panel) ? [panel] : [];
     const row = demoRow();
-    if (row && visibleRect(row)) return [row, row.querySelector(SEL.tierPick)];
-    return firstVisible(SEL.tierPick);
+    if (row && visibleRect(row)) return [row, row.querySelector(SEL.tierPick), ...extra];
+    const first = firstVisible(SEL.tierPick);
+    return first ? [first, ...extra] : null;
+  }
+  // 階級那步:等示範列與捲動停下後打開清單(面板遇到捲動會自己關,所以要等捲完);離開那步就關
+  async function syncTierPanel(r) {
+    const api = globalThis.__pmzTierPanel;
+    if (!api || run !== r) return;
+    const step = r.steps[r.i];
+    if (step.id !== 'tierPick') {
+      if (r.tierPanelOpen) { r.tierPanelOpen = false; api.close(); }
+      return;
+    }
+    if (api.panel()) return;
+    await sleep(reducedMotion() ? 120 : 600);
+    if (run !== r || r.steps[r.i] !== step) return;
+    const row = demoRow();
+    const ctrl = (row && row.querySelector(SEL.tierPick)) || firstVisible(SEL.tierPick);
+    if (!ctrl || !visibleRect(ctrl)) return;
+    r.tierPanelOpen = api.open(ctrl);
+    measure();
+    settle();
   }
   // 詞綴尾巴:第一筆看得見的結果裡**整欄**尾巴(徽章 + ＋/−)的聯集,不只第一條。
   // ⚠ 使用者 2026-10-02 回報聚光框只框到一條的 ＋/−、沒框到徽章:第一個 .pmz-mod-tail 常是
@@ -362,14 +385,9 @@
     },
     {
       id: 'done',
-      prepare: (env) => {
-        if (!env.api) return;
-        env.api.showTab('settings');
-        env.api.openSettingsSection?.('backup'); // 重播鈕在「備份、匯入與進階」
-        scrollTo(env.nodes?.panel?.querySelector(SEL.replay), 'center');
-      },
-      anchor: (env) => env.nodes?.panel?.querySelector(SEL.replay) ?? null,
-      noMiss: true, // 側邊欄關著時本來就沒有重播鈕,說明文字已經講了怎麼打開
+      // 重播鈕在直立欄(收合也看得到),不用切分頁
+      anchor: (env) => env.nodes?.rail?.querySelector(SEL.replay) ?? null,
+      noMiss: true, // 側邊欄整個關掉時沒有直立欄,說明文字已經講了怎麼打開
       body: (c) => [tr(c.sidebar ? 'sb.tour.done.body' : 'sb.tour.done.noSidebar')],
     },
   ];
@@ -481,6 +499,7 @@
     const r = run;
     run = null;
     for (const fn of r.cleanup) { try { fn(); } catch (_) { /* 個別清理失敗不影響其他 */ } }
+    if (r.tierPanelOpen) { try { globalThis.__pmzTierPanel?.close(); } catch (_) { /* 選單不在了 */ } }
     // 示範一律還原(關下拉清字 → 移除示範列 → 原本收著就收回)。不等回覆:run 已經是 null,
     // 排隊中的示範請求看到 run 換掉就不再送;已經送出的會排在這則之前被 MAIN world 處理,所以清得到。
     if (r.demoUsed) postDemo('cleanup', `${r.id}-end`);
@@ -611,7 +630,7 @@
   function queueDemo() {
     const r = run;
     if (!r) return Promise.resolve();
-    r.demoQ = r.demoQ.then(() => syncDemo(r)).catch((err) => console.warn('[PTM] 導覽示範失敗:', err));
+    r.demoQ = r.demoQ.then(() => syncDemo(r)).then(() => syncTierPanel(r)).catch((err) => console.warn('[PTM] 導覽示範失敗:', err));
     return r.demoQ;
   }
   async function syncDemo(r) {
