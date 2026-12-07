@@ -54,6 +54,7 @@
         "https://pathofexile.com/trade2/*"
       ],
       "js": [
+        "page/vue-tree.js",
         "page/trade-data.js",
         "page/ui-strings.js",
         "page/stat-search.js"
@@ -71,6 +72,7 @@
         "https://pathofexile.tw/trade2/*"
       ],
       "js": [
+        "page/vue-tree.js",
         "page/fetch-tap.js",
         "page/mod-filter.js"
       ],

@@ -162,6 +162,8 @@ content/  (isolated world)
 page/  (MAIN world)
   ui-strings.js          document_start:全域 __ UI 字典(純中文直接替換/純英)
   stat-search.js         下拉多關鍵字 + 模糊比對
+  vue-tree.js            找官網 Vue 元件樹(Vue 3 從 [data-v-app] 容器進入,舊版退回 window.app)
+  mod-filter.js          結果列加入篩選、階級選單填值、導覽示範、大量賣家自動載入(操作官網元件)
 popup/                   擴充頁:poe.ninja / pobb.in 授權退路(?ask=ninja / ?ask=pobbin);?ask=lang 保留但全新安裝不再開
 data/                    內建字典(見下)+ icons.json 書籤圖示
 tools/                   開發用:gen-ggpk-data(ggpk 離線層)、verify-*(驗證腳本)

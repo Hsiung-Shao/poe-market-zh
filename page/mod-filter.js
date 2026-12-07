@@ -1,8 +1,8 @@
 // MAIN world / document_start:把結果卡上的單條詞綴加進篩選區(或排除)。
 //
 // 為什麼要分成兩支檔:畫按鈕、讀字典的那一半在 isolated world
-// (content/mod-row.js,只有它拿得到 chrome.storage),而官網的 Vue 根實例
-// `window.app` **只有 MAIN world 看得到**。兩邊靠 window.postMessage 溝通,
+// (content/mod-row.js,只有它拿得到 chrome.storage),而官網的 Vue 元件樹
+// **只有 MAIN world 看得到**(進入點見 page/vue-tree.js)。兩邊靠 window.postMessage 溝通,
 // 這與 bootstrap.js → ui-strings.js 的既有分工是同一個形狀。
 //
 // ── 2026-08-30 於活站(已登入)逐項實測後才寫的,不是猜的 ──
@@ -43,25 +43,39 @@
 
   // 走訪官網元件樹。duck typing 而非元件名 —— 官網改名不會失效
   // (實測名稱來自 `$options._componentTag` 而不是 `$options.name`,只認 name 會找不到)。
+  // ⚠ 進入點與走訪交給 page/vue-tree.js(window.__ptmVue):2026-12 官網不再把根實例掛到 window.app
+  //   (window.app 變成 <div id="app"> 元素、Vue 3 實例也沒有 $children),以前從 window.app 走
+  //   $children 一個群組都找不到 —— 結果列 ＋/− 鈕、階級選單填值、導覽示範因此全部靜默失效。
+  //   Vue 3 樹比 Vue 2 多幾層包裝(RouterView、Transition…),深度上限放寬到 60。
   function findVms() {
-    const root = window.app;
-    if (!root) return { panel: null, groups: [], props: [] };
-    const seen = new Set();
     const groups = [];
     const props = [];
     let panel = null;
-    const walk = (vm, d) => {
-      if (!vm || seen.has(vm) || d > 16) return;
-      seen.add(vm);
+    window.__ptmVue?.walk((vm) => {
       if (!panel && isPanel(vm)) panel = vm;
       if (isGroup(vm)) groups.push(vm);
       else if (isPropGroup(vm)) props.push(vm);
-      const kids = vm.$children;
-      if (kids) for (const c of kids) walk(c, d + 1);
-    };
-    walk(root, 0);
+      return false;
+    });
     return { panel, groups, props };
   }
+
+  // 群組底下的各條篩選列(item-filter:帶 filter + index)。Vue 2 時是群組的直屬 $children;
+  // Vue 3 中間可能隔著 TransitionGroup 之類的包裝,所以往下找幾層,找到列就不再往裡鑽。
+  function rowsOf(g) {
+    const out = [];
+    const T = window.__ptmVue;
+    if (!T) return out;
+    const visit = (vm, d) => {
+      for (const c of T.childrenOf(vm)) {
+        if (c?.filter && Number.isInteger(c.index)) out.push(c);
+        else if (d < 6 && !isGroup(c)) visit(c, d + 1);
+      }
+    };
+    visit(g, 0);
+    return out;
+  }
+  const storeOf = () => window.__ptmVue?.store() ?? null;
 
   // 官方 stat id → 官網自己的 entry 物件
   function findEntry(groupVm, statId) {
@@ -190,17 +204,17 @@
   }
 
   function annotateFilters() {
-    const root = window.app;
-    const st = root?.$store?.state?.persistent;
+    const store = storeOf();
+    const st = store?.state?.persistent;
     if (!st) return 0;
-    hookStore(root.$store);
+    hookStore(store);
     const { groups, props } = findVms();
     let n = 0;
     for (const g of groups) {
       const gi = g.group?.id;
       if (!Number.isInteger(gi)) continue;
-      for (const c of g.$children ?? []) {
-        if (!c?.filter || !Number.isInteger(c.index) || !(c.$el instanceof Element)) continue;
+      for (const c of rowsOf(g)) {
+        if (!(c.$el instanceof Element)) continue;
         // 只認官網自己的 state:索引對到的那筆 id 必須就是這一列的 filter.id(不一致 = 正在重畫,下一輪再標)
         const id = g.state?.filters?.[c.index]?.id;
         if (typeof id !== 'string' || id !== c.filter.id) continue;
@@ -291,7 +305,6 @@
   const TOUR_DONE = 'pmz:tourDemoDone';
   const TOUR_STATS = new Set(['explicit.stat_3299347043']); // +# to maximum Life(PoE1 / PoE2 同 id,兩款都有階級表)
   const demo = { expanded: false, added: null, ms: null };
-  const storeOf = () => window.app?.$store ?? null;
   const andGroup = () => findVms().groups.find((g) => g.group?.type === 'and' && Number.isInteger(g.group?.id)) ?? null;
 
   function tourExpand() {
@@ -432,13 +445,14 @@
   const visibleSets = () => [...document.querySelectorAll(RESULTS_SEL.set)].filter((el) => el.isConnected && el.getClientRects().length > 0);
   // d: { target, fire, epoch }。fire 為真且全部條件成立才按「Load More」;回傳目前狀態
   function resultsStep(d) {
-    if (!window.app) return { ok: false, why: 'noApp' };
+    const store = storeOf();
+    if (!store) return { ok: false, why: 'noApp' };
     const sets = visibleSets();
     if (!sets.length) return { ok: false, why: 'noResults' };
     if (sets.length > 1) return { ok: false, why: 'ambiguous' };
     const el = sets[0];
     if (el.classList.contains('exchange')) return { ok: false, why: 'noResults' };
-    if (window.app.$store?.state?.transient?.search?.active?.live) return { ok: false, why: 'live' };
+    if (store.state?.transient?.search?.active?.live) return { ok: false, why: 'live' };
     // 已載入 = 結果列數(抓不到的「Item not found」列也帶 data-id,同樣算載入過,與官網 fetchable 同一個判準)
     const loaded = el.querySelectorAll(RESULTS_SEL.row).length;
     const btn = el.querySelector(RESULTS_SEL.more);
@@ -472,5 +486,5 @@
     window.postMessage({ t: STEP_DONE, reqId: d.reqId, ...r }, location.origin);
   });
 
-  window.__pmzModFilter = { findVms, findEntry, addStatFilter, refreshReady, MSG, annotateFilters, setFilterValue, tourOps: TOUR_OPS, tourState: () => ({ expanded: demo.expanded, added: demo.added, open: !!demo.ms }), resultsStep };
+  window.__pmzModFilter = { findVms, rowsOf, findEntry, addStatFilter, refreshReady, MSG, annotateFilters, setFilterValue, tourOps: TOUR_OPS, tourState: () => ({ expanded: demo.expanded, added: demo.added, open: !!demo.ms }), resultsStep };
 })();

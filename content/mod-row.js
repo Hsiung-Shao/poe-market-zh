@@ -83,8 +83,8 @@
   }
 
   // ── 加入篩選 / 排除的按鈕 ──
-  // 實際操作官網 Vue 的是 page/mod-filter.js(MAIN world,`window.app` 只有那邊
-  // 看得到),這裡只負責畫按鈕與送訊息。
+  // 實際操作官網 Vue 的是 page/mod-filter.js(MAIN world,官網 Vue 元件樹只有那邊
+  // 看得到,進入點見 page/vue-tree.js),這裡只負責畫按鈕與送訊息。
   const MSG = 'pmz:addStatFilter';
   const FIELD_PREFIX = 'stat.'; // data-field="stat.explicit.stat_123" → explicit.stat_123
   const STYLE_ID = 'pmz-mod-row-style';

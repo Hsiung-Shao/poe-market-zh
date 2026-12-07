@@ -297,26 +297,28 @@
   }
 
   // .multiselect 元素 → 它的元件實例。Vue 2 有 el.__vue__;Vue 3 production 不在元素上掛反向參照,
-  // 改從 window.app 的元件樹找 $el 相同的那個(compat 模式下 $children 仍可用)。
+  // 改走官網元件樹找 $el 相同的那個。
+  // ⚠ 進入點與走訪交給 page/vue-tree.js(window.__ptmVue):2026-12 官網不再把根實例掛到 window.app
+  //   (window.app 變成 <div id="app"> 元素),以前「從 window.app 走 $children」整條路找不到任何下拉,
+  //   模糊搜尋因此靜默失效。
   // ⚠ 外包元件的根若就是 <multiselect>,它的 $el 也是同一個元素:只認真的下拉實例(有 filteredOptions),
   //   否則會停在外包層、兩條 patch 路都失敗而靜默不啟用。
   const isMultiselect = (v) =>
     v?.$options?.name === 'vue-multiselect' || !!v?._computedWatchers?.filteredOptions ||
     !!(v?.$?.ctx && Object.getOwnPropertyDescriptor(v.$.ctx, 'filteredOptions'));
   const vmByEl = new WeakMap();
-  function vmOf(root, app = window.app) {
+  function vmOf(root) {
     if (!root) return null;
     if (root.__vue__ && isMultiselect(root.__vue__)) return root.__vue__;
-    if (vmByEl.has(root)) return vmByEl.get(root);
+    const cached = vmByEl.get(root);
+    if (cached) return cached;
     let hit = null;
-    const seen = new Set();
-    const walk = (v, depth) => {
-      if (hit || !v || seen.has(v) || depth > 40) return;
-      seen.add(v);
-      if (v.$el === root && isMultiselect(v)) { hit = v; return; }
-      for (const c of v.$children ?? []) walk(c, depth + 1);
-    };
-    try { walk(app, 0); } catch (_) { /* 結構不符就當找不到 */ }
+    try {
+      window.__ptmVue?.walk((v) => {
+        if (v.$el === root && isMultiselect(v)) { hit = v; return true; }
+        return false;
+      });
+    } catch (_) { /* 結構不符就當找不到 */ }
     if (hit) vmByEl.set(root, hit);
     return hit;
   }
