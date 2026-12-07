@@ -86,10 +86,11 @@
   const DEMO_MSG = 'pmz:tourDemo';
   const DEMO_DONE = 'pmz:tourDemoDone';
   const DEMO_STAT = 'explicit.stat_3299347043'; // +# to maximum Life(PoE1 / PoE2 同 id,兩款都有階級表)
-  // 示範字:交易站是中文就打中文簡稱,否則(English 介面 / 關掉中文化)打英文。兩個都是「官網原生比對不到、
-  // 模糊比對才找得到」的例子(CLAUDE.md「下拉模糊搜尋」:暴率 → 暴擊率;regen life → Life Regeneration)
+  // 示範字:交易站是中文就打中文,否則(English 介面 / 關掉中文化)打英文。都是「空格分開的兩個關鍵字」,
+  // 官網原生比對不到、模糊比對才找得到同時含兩個詞的詞綴(2026-12 使用者要求示範多關鍵字:
+  // 攻擊 閃電 → 原生 0 筆、補出 PoE1 59 / PoE2 12 筆;regen life → Life Regeneration)
   // ⚠ 這是打進官網下拉的「搜尋資料」,不是介面字串,所以不進 i18n 表(verify-i18n D1 對這個名字放行)
-  const DEMO_QUERY_ZH = '暴率';
+  const DEMO_QUERY_ZH = '攻擊 閃電';
   const DEMO_QUERY_EN = 'regen life';
   const demoQuery = (c) => (c.zhSite ? DEMO_QUERY_ZH : DEMO_QUERY_EN);
   const DEMO_TIMEOUT_MS = 1500; // MAIN world 沒回應(官網改版、App 沒掛)→ 當作失敗,退回說明
