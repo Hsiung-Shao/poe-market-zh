@@ -1942,12 +1942,14 @@
     head.appendChild(gripHandle(tr('sb.folder.dragGrip')));
     const picking = state.copyPick instanceof Set;
     if (picking) {
-      const box = el('input', 'pmz-copy-check');
-      box.type = 'checkbox';
-      box.checked = state.copyPick.has(folder.id);
-      box.tabIndex = -1; // 整列可點;勾選框只是顯示
+      // 自繪勾選框(原生 checkbox 在深色主題下很突兀,使用者 2026-12-08):整列可點,框只是顯示
+      const picked = state.copyPick.has(folder.id);
+      const box = el('span', picked ? 'pmz-copy-check pmz-checked' : 'pmz-copy-check');
+      box.setAttribute('role', 'checkbox');
+      box.setAttribute('aria-checked', String(picked));
+      if (picked) box.appendChild(svgIcon('check'));
       head.appendChild(box);
-      if (box.checked) head.classList.add('pmz-picked');
+      if (picked) head.classList.add('pmz-picked');
     }
     head.appendChild(el('span', 'pmz-caret', folder.collapsed ? '▸' : '▾'));
     // 圖示平時只是圖示:點下去跟點標題一樣是展開/收合。要換圖示請按 ✎(見下方)
@@ -2106,6 +2108,7 @@
       render();
     });
     foldBtn.disabled = !shown.length;
+    foldBtn.dataset.pmzTool = 'fold'; // 導覽 bmTools 那步的錨點
     top.appendChild(foldBtn);
     const picking = state.copyPick instanceof Set;
     const copyBtn = iconBtn('copy', tr('sb.folder.copyMode'), () => {
@@ -2114,6 +2117,7 @@
       render();
     }, picking ? 'pmz-on' : '');
     copyBtn.disabled = !shown.length;
+    copyBtn.dataset.pmzTool = 'copy';
     top.appendChild(copyBtn);
     body.appendChild(top);
     if (picking && shown.length) renderCopyBar(body, shown);
@@ -4100,6 +4104,25 @@
     option.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
   }
 
+  // ── 快捷鍵開關側邊欄(background.js 轉送 manifest commands 的 toggle-sidebar)──
+  // 側邊欄被關掉(在交易站顯示側邊欄 = 關)時,按快捷鍵等同點工具列圖示:重新打開並展開。
+  let openOnStart = false;
+  chrome.runtime.onMessage?.addListener((msg) => {
+    if (msg?.t !== 'ui:toggle-sidebar') return;
+    if (!panel) {
+      openOnStart = true; // 還沒建:寫回 sidebarEnabled 後 init 的監聽會建起來,建好就展開
+      chrome.storage.local.set({ sidebarEnabled: true }).catch(() => {});
+      return;
+    }
+    if (panel.style.display === 'none') {
+      chrome.storage.local.set({ sidebarEnabled: true }).catch(() => {});
+      setSidebarVisible(true);
+      setOpen(true);
+      return;
+    }
+    setOpen(!state.open);
+  });
+
   // ── 啟動 ──
   async function init() {
     const { bookmarkData, settings, searchHistory, sidebarEnabled, language, bilingualMods, uiLang, siteZh, openSettingsReq, bilingualColor, bilingualFontSize, [UI_KEY]: savedUi } =
@@ -4221,6 +4244,10 @@
     }
     scheduleHistory();
     maybeOpenSettings(openSettingsReq);
+    if (openOnStart) {
+      openOnStart = false;
+      setOpen(true);
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       chrome.storage.local.get('openSettingsReq').then((o) => maybeOpenSettings(o.openSettingsReq)).catch(() => {});

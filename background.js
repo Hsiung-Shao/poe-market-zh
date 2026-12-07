@@ -126,3 +126,14 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     .catch((err) => sendResponse({ ok: false, error: String(err?.message ?? err) }));
   return true; // 保持通道等待非同步回應
 });
+
+// 快捷鍵(manifest commands,預設 Alt+B;使用者可在 chrome://extensions/shortcuts 改):
+// 開關目前分頁的交易站側邊欄。不是交易站分頁就沒有人接,訊息送失敗直接忽略。
+chrome.commands?.onCommand.addListener(async (command, tab) => {
+  if (command !== 'toggle-sidebar') return;
+  try {
+    let id = tab?.id;
+    if (id == null) [{ id } = {}] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (id != null) await chrome.tabs.sendMessage(id, { t: 'ui:toggle-sidebar' });
+  } catch (_) { /* 不是交易站分頁 */ }
+});

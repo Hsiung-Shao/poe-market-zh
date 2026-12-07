@@ -865,8 +865,16 @@ body.pmz-hl-pseudo .item-mod--pseudo .lc.s { color: #ffe8b8; }
 .pmz-copybar .pmz-act { flex: none; white-space: nowrap; }
 .pmz-copybar .pmz-act:disabled { opacity: 0.45; cursor: default; }
 .pmz-copybar .pmz-copy-go:not(:disabled) { border-color: #c9a66b; color: #ffe8b8; }
-.pmz-copy-check { margin: 0 2px 0 0; accent-color: #c9a66b; pointer-events: none; flex: none; }
-.pmz-folder-head.pmz-picked { background: #33291d; }
+.pmz-copy-check {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin-right: 2px; box-sizing: border-box;
+  border: 1.5px solid #6b5a3e; border-radius: 4px; background: #15110d;
+  transition: background .12s, border-color .12s;
+}
+.pmz-folder-head:hover .pmz-copy-check { border-color: #c9a66b; }
+.pmz-copy-check.pmz-checked { background: #c9a66b; border-color: #c9a66b; }
+.pmz-copy-check .pmz-svg { width: 12px; height: 12px; stroke: #1a1410; stroke-width: 3.5; }
+.pmz-folder-head.pmz-picked { background: #3a2e1e; box-shadow: inset 2px 0 0 #c9a66b; }
 .pmz-bm-top .pmz-act:disabled, .pmz-bm-top .pmz-iconact:disabled { opacity: 0.45; cursor: default; }
 
 /* ── 匯入:先攤開檔案內容再讓使用者決定 ── */

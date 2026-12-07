@@ -278,6 +278,16 @@
       anchor: (env) => env.nodes?.rail,
     },
     { id: 'bookmarks', ...sidebarTab('bookmarks') },
+    // 書籤頂列的兩顆工具鈕(使用者 2026-12-08):⧉ 複製資料夾(單一在資料夾標題列、多個在這裡勾選)、全部收合 / 展開
+    {
+      id: 'bmTools',
+      ...sidebarTab('bookmarks'),
+      anchor: (env) => {
+        const tools = [panelQuery(env, '[data-pmz-tool="copy"]'), panelQuery(env, '[data-pmz-tool="fold"]')].filter(Boolean);
+        return tools.length ? tools : [env.nodes?.panel];
+      },
+      body: () => [tr('sb.tour.bmTools.body'), tr('sb.tour.bmTools.fold')],
+    },
     { id: 'history', ...sidebarTab('history') },
     // 物價只有 PoE1 國際服(bg/ninja.js 打 poe.ninja/poe1;台服拔掉)
     { id: 'prices', ...sidebarTab('prices'), when: (c) => c.sidebar && c.game === 'poe1' && c.site === 'intl', toggles: [{ kind: 'ninja' }] },
