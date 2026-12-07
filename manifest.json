@@ -12,7 +12,7 @@
   },
   "commands": {
     "toggle-sidebar": {
-      "suggested_key": { "default": "Alt+B" },
+      "suggested_key": { "default": "Alt+Shift+M" },
       "description": "開關交易站側邊欄"
     }
   },

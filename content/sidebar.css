@@ -1503,3 +1503,17 @@ html.pmz-result-links-on .resultset .row.pmz-tour-links-row .pmz-wiki-links { di
 .pmz-tdemo-plabel { font-size: 11px; color: #7a6f5a; letter-spacing: 0.5px; }
 .pmz-tdemo-pseudo.pmz-tdemo-hl { background: rgba(200, 170, 110, 0.12); border-left: 3px solid #c9a66b; border-radius: 2px; }
 .pmz-tdemo-pseudo.pmz-tdemo-hl .pmz-tdemo-pmod { color: #ffe8b8; }
+
+/* 設定 → 快捷鍵 */
+.pmz-key-group { margin: 10px 0 4px; font-size: 12px; color: #a89772; }
+.pmz-key-group:first-child { margin-top: 2px; }
+.pmz-key-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #2a241c; font-size: 12px; color: #cfc3a8; }
+.pmz-key-keys { flex: none; min-width: 112px; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.pmz-key-what { flex: 1; min-width: 0; line-height: 1.4; }
+.pmz-kbd {
+  display: inline-block; min-width: 14px; padding: 1px 6px; text-align: center;
+  font: 11px/1.5 Consolas, "Courier New", monospace; color: #ffe8b8;
+  background: #1a1612; border: 1px solid #5a4a2e; border-bottom-width: 2px; border-radius: 4px;
+}
+.pmz-key-plus, .pmz-key-or { color: #7a6f5a; font-size: 11px; }
+.pmz-key-note { flex: 1; margin: 0; }

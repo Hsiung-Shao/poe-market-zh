@@ -146,6 +146,7 @@
     open: false,
     addFormOpen: false,
     editingFolderId: null, // 正在改名(同時顯示圖示選擇器)的資料夾
+    shortcut: null, // 開關側邊欄的快捷鍵(背景查 chrome.commands;'' = 沒指派、null = 還沒查)
     copyPick: null, // 多選複製模式:null = 沒在選;Set(資料夾 id) = 正在勾選要複製的資料夾
     dataMsg: null, // 匯出/匯入結果訊息 { ok, text, detail? }
     codeBoxOpen: null, // 匯入輸入框:null | 'ext'(Extension 匯出碼)| 'pob'(PoB code)
@@ -894,6 +895,8 @@
   function applyShellText() {
     for (const root of [rail, panel]) {
       root.querySelectorAll('[data-pmz-title]').forEach((n) => { n.title = tr(n.dataset.pmzTitle); });
+      // 收合鈕的提示帶上快捷鍵(使用者改過就顯示改過的)
+      if (state.shortcut && railBtns.close) railBtns.close.title = `${tr('sb.rail.collapse')}(${state.shortcut})`;
       root.querySelectorAll('[data-pmz-text]').forEach((n) => { n.textContent = tr(n.dataset.pmzText); });
     }
   }
@@ -970,6 +973,8 @@
     coins: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
     database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
     archive: 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+    // 鍵盤:外框 + 兩排鍵 + 空白鍵
+    keyboard: 'M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8',
     github: 'M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.4 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.6 16 2.5a13.4 13.4 0 0 0-7 0C6.3.6 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.5 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22',
     alert: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 8v4M12 16h.01',
     message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
@@ -3402,7 +3407,7 @@
   //   兩種區塊都掛 data-pmz-section(功能導覽靠它框位置);摺疊區的標題列另掛 data-pmz-row。
   const SETTINGS_SECTIONS = ['zh', 'market', 'sidebar', 'results', 'data', 'backup'];
   const BASIC_SECTIONS = new Set(['zh', 'market']);
-  const SECTION_ICONS = { zh: 'globe', sidebar: 'panel', results: 'filter', market: 'coins', data: 'database', backup: 'archive' };
+  const SECTION_ICONS = { zh: 'globe', sidebar: 'panel', results: 'filter', market: 'coins', data: 'database', keys: 'keyboard', backup: 'archive' };
 
   function infoMark(row, info) {
     if (!info) return;
@@ -3909,6 +3914,11 @@
       });
     }
 
+    // ── 快捷鍵說明(使用者 2026-12-08:要有地方看得到有哪些快捷鍵)──
+    if (state.shortcut === null) loadShortcut();
+    const sc = state.shortcut || tr('sb.keys.unset');
+    accSection(body, 'keys', tr('sb.set.sec.keys'), tr('sb.keys.sum', { key: sc }), (box) => renderShortcuts(box));
+
     // ── 6. 備份、匯入與進階 ──
     accSection(body, 'backup', tr('sb.set.sec.backup'), tr('sb.set.sum.backup'), (box) => renderBackupAdvanced(box));
 
@@ -3917,6 +3927,56 @@
     }
     body.appendChild(el('div', 'pmz-hint pmz-detail-foot', tr('sb.set.reloadHint')));
     renderAbout(body);
+  }
+
+  function loadShortcut() {
+    state.shortcut = '';
+    chrome.runtime.sendMessage({ t: 'ui:shortcut-get' }).then((r) => {
+      state.shortcut = typeof r?.shortcut === 'string' ? r.shortcut : '';
+      applyShellText();
+      if (state.open && state.tab === 'settings') render();
+    }).catch(() => {});
+  }
+
+  // 一列:按鍵(kbd 樣式)+ 作用
+  function keyRow(box, keys, what) {
+    const row = el('div', 'pmz-key-row');
+    const k = el('span', 'pmz-key-keys');
+    keys.split(' / ').forEach((part, i) => {
+      if (i) k.appendChild(el('span', 'pmz-key-or', '/'));
+      part.split('+').forEach((key, j) => {
+        if (j) k.appendChild(el('span', 'pmz-key-plus', '+'));
+        k.appendChild(el('kbd', 'pmz-kbd', key));
+      });
+    });
+    row.append(k, el('span', 'pmz-key-what', what));
+    box.appendChild(row);
+  }
+
+  function renderShortcuts(box) {
+    box.appendChild(el('div', 'pmz-key-group', tr('sb.keys.global')));
+    keyRow(box, state.shortcut || tr('sb.keys.unset'), tr('sb.keys.toggle'));
+    const edit = el('div', 'pmz-setting-row');
+    edit.appendChild(el('span', 'pmz-hint pmz-key-note', state.shortcut ? tr('sb.keys.editHint') : tr('sb.keys.unsetHint')));
+    const btn = el('button', 'pmz-act', tr('sb.keys.edit'));
+    btn.type = 'button';
+    btn.addEventListener('click', async () => {
+      const r = await chrome.runtime.sendMessage({ t: 'ui:shortcut-edit' }).catch(() => null);
+      if (!r?.ok) {
+        state.dataMsg = { ok: true, text: tr('sb.keys.firefox') };
+        render();
+      }
+    });
+    edit.appendChild(btn);
+    box.appendChild(edit);
+    box.appendChild(el('div', 'pmz-key-group', tr('sb.keys.local')));
+    keyRow(box, tr('sb.keys.k.newTab'), tr('sb.keys.newTab'));
+    keyRow(box, 'Enter / Esc', tr('sb.keys.rename'));
+    keyRow(box, 'Esc', tr('sb.keys.dialog'));
+    keyRow(box, '↑ / ↓', tr('sb.keys.tier'));
+    keyRow(box, 'Enter / Esc', tr('sb.keys.tierPick'));
+    keyRow(box, '← / →', tr('sb.keys.tour'));
+    keyRow(box, 'Esc', tr('sb.keys.tourEsc'));
   }
 
   // 備份與匯入 + 進階(內容與 2026-11-04 之前相同,只是收進摺疊的一區)
