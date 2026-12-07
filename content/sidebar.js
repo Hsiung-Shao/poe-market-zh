@@ -122,6 +122,7 @@
     data: { version: M.VERSION, folders: [] },
     settings: { ...DEFAULT_SETTINGS },
     iconList: [], // 遊戲圖像清單(內建 data/icons.json)
+    iconLegacy: {}, // 已移除的舊圖示路徑 → 現行圖示(data/icons-legacy.json)
     iconIndex: null, // 英文名 → 圖檔位址(匯入時對照 Extension 的 icon 列舉)
     itemMap: null, // 物價分頁的中文名對照(懶載入)
     prices: { league: null, list: [], at: 0, filter: '', openCats: new Set(['Currency']) },
@@ -1036,7 +1037,8 @@
   function iconSrc(icon) {
     if (typeof icon !== 'string') return '';
     if (/^https?:\/\//.test(icon) || icon.startsWith('data:')) return icon;
-    if (RELATIVE_ICON_RE.test(icon)) return chrome.runtime.getURL(icon);
+    // 舊書籤可能存著已移除的圖(330.5.5 的 PoE2 裝備圖):換成同類保留的那張,不破圖、也不改使用者的資料
+    if (RELATIVE_ICON_RE.test(icon)) return chrome.runtime.getURL(state.iconLegacy[icon] ?? icon);
     return icon;
   }
   function renderIcon(icon, className) {
@@ -4192,6 +4194,11 @@
     } catch (err) {
       console.warn('[PTM] 圖示清單載入失敗,僅提供符號圖示:', err);
     }
+    // 330.5.5 出貨過、330.5.6 精簡掉的 PoE2 圖 → 同類保留的那張(tools/gen-icons-legacy.mjs 產生)
+    try {
+      const legacy = await (await fetch(chrome.runtime.getURL('data/icons-legacy.json'))).json();
+      if (legacy && typeof legacy === 'object') state.iconLegacy = legacy;
+    } catch (_) { /* 沒有對照表:舊圖破圖而已,不影響其他功能 */ }
     // 這兩個不需要側邊欄的 UI,即使使用者把側邊欄關掉也照設定運作
     applyPseudoHighlight();
     maybeApplyInstantBuyout();
