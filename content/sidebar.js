@@ -146,7 +146,6 @@
     open: false,
     addFormOpen: false,
     editingFolderId: null, // 正在改名(同時顯示圖示選擇器)的資料夾
-    shortcut: null, // 開關側邊欄的快捷鍵(背景查 chrome.commands;'' = 沒指派、null = 還沒查)
     copyPick: null, // 多選複製模式:null = 沒在選;Set(資料夾 id) = 正在勾選要複製的資料夾
     dataMsg: null, // 匯出/匯入結果訊息 { ok, text, detail? }
     codeBoxOpen: null, // 匯入輸入框:null | 'ext'(Extension 匯出碼)| 'pob'(PoB code)
@@ -895,8 +894,6 @@
   function applyShellText() {
     for (const root of [rail, panel]) {
       root.querySelectorAll('[data-pmz-title]').forEach((n) => { n.title = tr(n.dataset.pmzTitle); });
-      // 收合鈕的提示帶上快捷鍵(使用者改過就顯示改過的)
-      if (state.shortcut && railBtns.close) railBtns.close.title = `${tr('sb.rail.collapse')}(${state.shortcut})`;
       root.querySelectorAll('[data-pmz-text]').forEach((n) => { n.textContent = tr(n.dataset.pmzText); });
     }
   }
@@ -3914,10 +3911,8 @@
       });
     }
 
-    // ── 快捷鍵說明(使用者 2026-12-08:要有地方看得到有哪些快捷鍵)──
-    if (state.shortcut === null) loadShortcut();
-    const sc = state.shortcut || tr('sb.keys.unset');
-    accSection(body, 'keys', tr('sb.set.sec.keys'), tr('sb.keys.sum', { key: sc }), (box) => renderShortcuts(box));
+    // ── 快捷鍵說明(使用者 2026-12-08:要有地方看得到有哪些快捷鍵;不做全域快捷鍵、不提供更改按鍵)──
+    accSection(body, 'keys', tr('sb.set.sec.keys'), tr('sb.keys.sum'), (box) => renderShortcuts(box));
 
     // ── 6. 備份、匯入與進階 ──
     accSection(body, 'backup', tr('sb.set.sec.backup'), tr('sb.set.sum.backup'), (box) => renderBackupAdvanced(box));
@@ -3927,15 +3922,6 @@
     }
     body.appendChild(el('div', 'pmz-hint pmz-detail-foot', tr('sb.set.reloadHint')));
     renderAbout(body);
-  }
-
-  function loadShortcut() {
-    state.shortcut = '';
-    chrome.runtime.sendMessage({ t: 'ui:shortcut-get' }).then((r) => {
-      state.shortcut = typeof r?.shortcut === 'string' ? r.shortcut : '';
-      applyShellText();
-      if (state.open && state.tab === 'settings') render();
-    }).catch(() => {});
   }
 
   // 一列:按鍵(kbd 樣式)+ 作用
@@ -3954,22 +3940,6 @@
   }
 
   function renderShortcuts(box) {
-    box.appendChild(el('div', 'pmz-key-group', tr('sb.keys.global')));
-    keyRow(box, state.shortcut || tr('sb.keys.unset'), tr('sb.keys.toggle'));
-    const edit = el('div', 'pmz-setting-row');
-    edit.appendChild(el('span', 'pmz-hint pmz-key-note', state.shortcut ? tr('sb.keys.editHint') : tr('sb.keys.unsetHint')));
-    const btn = el('button', 'pmz-act', tr('sb.keys.edit'));
-    btn.type = 'button';
-    btn.addEventListener('click', async () => {
-      const r = await chrome.runtime.sendMessage({ t: 'ui:shortcut-edit' }).catch(() => null);
-      if (!r?.ok) {
-        state.dataMsg = { ok: true, text: tr('sb.keys.firefox') };
-        render();
-      }
-    });
-    edit.appendChild(btn);
-    box.appendChild(edit);
-    box.appendChild(el('div', 'pmz-key-group', tr('sb.keys.local')));
     keyRow(box, tr('sb.keys.k.newTab'), tr('sb.keys.newTab'));
     keyRow(box, 'Enter / Esc', tr('sb.keys.rename'));
     keyRow(box, 'Esc', tr('sb.keys.dialog'));
@@ -4164,25 +4134,6 @@
     option.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
   }
 
-  // ── 快捷鍵開關側邊欄(background.js 轉送 manifest commands 的 toggle-sidebar)──
-  // 側邊欄被關掉(在交易站顯示側邊欄 = 關)時,按快捷鍵等同點工具列圖示:重新打開並展開。
-  let openOnStart = false;
-  chrome.runtime.onMessage?.addListener((msg) => {
-    if (msg?.t !== 'ui:toggle-sidebar') return;
-    if (!panel) {
-      openOnStart = true; // 還沒建:寫回 sidebarEnabled 後 init 的監聽會建起來,建好就展開
-      chrome.storage.local.set({ sidebarEnabled: true }).catch(() => {});
-      return;
-    }
-    if (panel.style.display === 'none') {
-      chrome.storage.local.set({ sidebarEnabled: true }).catch(() => {});
-      setSidebarVisible(true);
-      setOpen(true);
-      return;
-    }
-    setOpen(!state.open);
-  });
-
   // ── 啟動 ──
   async function init() {
     const { bookmarkData, settings, searchHistory, sidebarEnabled, language, bilingualMods, uiLang, siteZh, openSettingsReq, bilingualColor, bilingualFontSize, [UI_KEY]: savedUi } =
@@ -4304,10 +4255,6 @@
     }
     scheduleHistory();
     maybeOpenSettings(openSettingsReq);
-    if (openOnStart) {
-      openOnStart = false;
-      setOpen(true);
-    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       chrome.storage.local.get('openSettingsReq').then((o) => maybeOpenSettings(o.openSettingsReq)).catch(() => {});

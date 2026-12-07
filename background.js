@@ -115,8 +115,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         ? handlePermissionMessage(msg)
         : msg.t === 'ui:open-settings'
           ? openTradeSettings().then(() => ({ ok: true }))
-          : msg.t.startsWith('ui:shortcut-')
-            ? handleShortcutMessage(msg)
           : msg.t.startsWith('sites:')
             ? handleSitesMessage(msg)
             : msg.t.startsWith('tiers:')
@@ -128,32 +126,3 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     .catch((err) => sendResponse({ ok: false, error: String(err?.message ?? err) }));
   return true; // 保持通道等待非同步回應
 });
-
-// 快捷鍵(manifest commands,預設 Alt+Shift+M;使用者可在 chrome://extensions/shortcuts 改)。
-// 選 Alt+Shift+字母是避開網頁與瀏覽器的基本操作(使用者 2026-12-08):Ctrl+字母多半是瀏覽器 / 網頁的,
-// Alt+字母在 Firefox 是選單(Alt+B = 書籤選單),Chrome 的 Alt+Shift 只用了 B(書籤列)、T(工具列)、A、I。
-// M = Market。
-// 開關目前分頁的交易站側邊欄。不是交易站分頁就沒有人接,訊息送失敗直接忽略。
-chrome.commands?.onCommand.addListener(async (command, tab) => {
-  if (command !== 'toggle-sidebar') return;
-  try {
-    let id = tab?.id;
-    if (id == null) [{ id } = {}] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    if (id != null) await chrome.tabs.sendMessage(id, { t: 'ui:toggle-sidebar' });
-  } catch (_) { /* 不是交易站分頁 */ }
-});
-
-// 設定 → 快捷鍵:目前實際的按鍵(使用者可能改過,也可能因衝突沒被指派 = 空字串)、打開更改頁
-async function handleShortcutMessage(msg) {
-  if (msg.t === 'ui:shortcut-get') {
-    const all = (await chrome.commands?.getAll?.().catch(() => [])) ?? [];
-    return { ok: true, shortcut: all.find((c) => c.name === 'toggle-sidebar')?.shortcut ?? '' };
-  }
-  if (msg.t === 'ui:shortcut-edit') {
-    // Firefox 不讓擴充開 about:addons,只能請使用者自己去(設定頁寫了路徑)
-    if (chrome.runtime.getURL('').startsWith('moz-extension:')) return { ok: false };
-    await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
-    return { ok: true };
-  }
-  return null;
-}
