@@ -45,7 +45,7 @@
   const UNITS = { second: '秒', minute: '分鐘', hour: '小時', day: '天', week: '週', month: '個月', year: '年' };
   const PHRASES = { yesterday: '昨天', 'last week': '上週', 'last month': '上個月', 'last year': '去年', 'just now': '剛剛' };
   const PATTERNS = [
-    [/^Showing ([\d,]+) results? \(([\d,]+) matched\)$/, (m, shown, total) => `顯示 ${shown} 筆結果(共 ${total} 筆符合)`],
+    [/^Showing ([\d,]+) results? \(([\d,]+\+?) matched\)$/, (m, shown, total) => `顯示 ${shown} 筆結果(共 ${total} 筆符合)`],
     [/^Item Level: (\d+)$/, (m, n) => `物品等級: ${n}`],
     [/^Requires Level (\d+)(.*)$/, (m, n, rest) => `需求等級 ${n}${rest}`],
     [/^listed (\d+|an?) (second|minute|hour|day|week|month|year)s? ago$/,

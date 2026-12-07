@@ -18,6 +18,8 @@
     'Search': '搜尋',
     'Clear': '清除',
     'Settings': '設定',
+    'History': '搜尋紀錄',
+    'List is empty.': '目前沒有紀錄。',
     'Sign In': '登入',
     'Sign Out': '登出',
     'League': '聯盟',
@@ -258,6 +260,7 @@
 
   // English:不提供任何字典(官網 translate() 查不到就用原文);別人放的 `__` 也不動
   if (mode === 'en') return;
+  startDomLayer(merged);
   let existing = null;
   try {
     existing = __; // 裸識別字:別的腳本的全域 const / 屬性都讀得到
@@ -269,4 +272,80 @@
     } catch (_) { /* 對方的物件被凍結:退回自己掛(對方若是 const,官網仍讀對方的) */ }
   }
   globalThis.__ = merged;
+
+  // ── 畫面層替換(2026-12-07)──
+  // 官網 2026-12 換掉 legacy bundle 後,搜尋面板、頂欄、按鈕也改由新前端自己的 i18n 取字,
+  // 英文站不查 `__`,上面的字典對它們完全沒作用(活站:字典 1821 條都在,Search / Clear /
+  // Hide Filters / Stat Filters 仍是英文)。這裡用**同一份字典**在畫面上換字:
+  //   - 只換「整段文字完全等於字典鍵」的文字節點與 placeholder;「+ Add Stat Filter」這種
+  //     官網加了「+ 」前綴的,去掉前綴查到才換。對不上的一律不動。
+  //   - 結果列(.resultset)與物品卡交給 content/result-ui.js(它有自己的用字表,兩邊同時換
+  //     會因先後順序出現不同譯法);詞綴、物品名、玩家名、我們自己畫的元素都排除。
+  //   - 官網重繪把字改回英文時(Vue patch 改 nodeValue),監聽 characterData 再換一次。
+  function startDomLayer(dict) {
+    const SKIP = '.resultset, .item-popup, .itemPopupContainer, .item-mod, .itemName, .typeLine, .ptm-orig, '
+      + '.profile-link, .character-name, script, style, textarea, [contenteditable="true"], [class*="pmz-"]';
+    const own = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(dict, k) && typeof dict[k] === 'string' && dict[k] !== k;
+    function lookup(text) {
+      if (own(text)) return dict[text];
+      const m = /^\+\s*(.+)$/.exec(text);
+      if (m && own(m[1])) return `+ ${dict[m[1]]}`;
+      return null;
+    }
+    // ⚠ <body> 會帶我們的 class(pmz-hl-pseudo),命中 body / html 不算排除(同 result-ui.js)
+    function skipped(el) {
+      const hit = el?.closest?.(SKIP);
+      return !!hit && hit.tagName !== 'BODY' && hit.tagName !== 'HTML';
+    }
+    function fixText(node) {
+      const raw = node.nodeValue;
+      const text = raw?.trim();
+      if (!text || !/[A-Za-z]/.test(text)) return;
+      const zh = lookup(text);
+      if (zh == null || skipped(node.parentElement)) return;
+      const at = raw.indexOf(text);
+      node.nodeValue = raw.slice(0, at) + zh + raw.slice(at + text.length);
+    }
+    function fixPlaceholder(el) {
+      const ph = el.getAttribute('placeholder');
+      if (!ph) return;
+      const zh = lookup(ph.trim());
+      if (zh != null && !skipped(el)) el.setAttribute('placeholder', zh);
+    }
+    function apply(root) {
+      if (!root) return;
+      if (root.nodeType === 3) { fixText(root); return; }
+      if (root.nodeType !== 1) return;
+      if (root.hasAttribute?.('placeholder')) fixPlaceholder(root);
+      for (const el of root.querySelectorAll?.('[placeholder]') ?? []) fixPlaceholder(el);
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) fixText(n);
+    }
+    globalThis.__pmzUiDom = { lookup, apply };
+    function watch() {
+      const pending = new Set();
+      let timer = null;
+      const flush = () => {
+        timer = null;
+        for (const n of pending) if (n.isConnected !== false) apply(n);
+        pending.clear();
+      };
+      const queue = (n) => {
+        if (!n) return;
+        pending.add(n);
+        if (!timer) timer = setTimeout(flush, 30);
+      };
+      new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === 'characterData') queue(m.target);
+          else if (m.type === 'attributes') queue(m.target);
+          else for (const n of m.addedNodes) queue(n);
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
+      apply(document.body);
+    }
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (document.body) watch();
+    else document.addEventListener('DOMContentLoaded', watch, { once: true });
+  }
 })();
