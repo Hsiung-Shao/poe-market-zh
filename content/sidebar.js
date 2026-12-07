@@ -146,6 +146,7 @@
     open: false,
     addFormOpen: false,
     editingFolderId: null, // 正在改名(同時顯示圖示選擇器)的資料夾
+    copyPick: null, // 多選複製模式:null = 沒在選;Set(資料夾 id) = 正在勾選要複製的資料夾
     dataMsg: null, // 匯出/匯入結果訊息 { ok, text, detail? }
     codeBoxOpen: null, // 匯入輸入框:null | 'ext'(Extension 匯出碼)| 'pob'(PoB code)
     // 書籤/歷史頂部的遊戲分頁:'Poe1' | 'Poe2'。
@@ -742,6 +743,7 @@
   function showTab(tab, { save = true } = {}) {
     state.tab = tab;
     state.dataMsg = null; // 匯出/匯入結果訊息只顯示到離開分頁為止
+    state.copyPick = null; // 離開書籤分頁就結束多選複製
     state.historyPickId = null;
     if (state.open) {
       if (save) persistUi();
@@ -939,6 +941,8 @@
     pin: 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
     pencil: 'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z',
     trash: 'M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6',
+    // 複製:兩張疊起的紙
+    copy: 'M10 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
     plus: 'M5 12h14M12 5v14',
     check: 'M20 6 9 17l-5-5',
     // replace:兩個方向相反的箭頭,對應「把這個書籤換成目前的搜尋」
@@ -1707,6 +1711,42 @@
     });
   }
 
+  // 複製資料夾:單一(標題列 ⧉)與多選(頂列 ⧉ 進入勾選模式)共用。
+  // 全部內容都複製(子資料夾、兩款遊戲的書籤都算),見 bookmarks-model duplicateFolders。
+  function copyFolders(ids) {
+    const { folders, created, bookmarks } = M.duplicateFolders(state.data.folders, ids);
+    if (!created.length) return;
+    state.data.folders = folders;
+    state.copyPick = null;
+    state.dataMsg = { ok: true, text: tr('sb.folder.copied', { folders: created.length, bookmarks }) };
+    persist();
+    render();
+  }
+
+  function renderCopyBar(body, shown) {
+    const pick = state.copyPick;
+    // 只算畫面上看得到的(切了遊戲分頁,另一款的勾選不該被偷偷複製)
+    const visibleIds = new Set(shown.map((f) => f.id));
+    for (const id of [...pick]) if (!visibleIds.has(id)) pick.delete(id);
+    const bar = el('div', 'pmz-copybar');
+    bar.appendChild(el('span', 'pmz-copybar-text', tr('sb.folder.copyPick', { n: pick.size })));
+    const all = actionBtn(tr('sb.folder.selectAll'), tr('sb.folder.selectAll'), () => {
+      const every = shown.every((f) => pick.has(f.id));
+      for (const f of shown) every ? pick.delete(f.id) : pick.add(f.id);
+      render();
+    });
+    bar.appendChild(all);
+    const go = actionBtn(tr('sb.folder.copyDo', { n: pick.size }), tr('sb.folder.copy'), () => copyFolders([...pick]));
+    go.classList.add('pmz-copy-go');
+    go.disabled = !pick.size;
+    bar.appendChild(go);
+    bar.appendChild(actionBtn(tr('sb.folder.cancel'), tr('sb.folder.cancel'), () => {
+      state.copyPick = null;
+      render();
+    }));
+    body.appendChild(bar);
+  }
+
   function saveCurrentSearch(folder, cur, name) {
     // 預設存成「自動」(league = null):search id 與聯盟無關,換季後照樣搜得到。
     // 想釘在某一季就按書籤上的「自動/固定」鈕。
@@ -1900,6 +1940,15 @@
       if (hit?.targetId) dropFolderOn(ctx, hit.targetId, pos);
     }, 'folder', folderDragPreview(folder.id));
     head.appendChild(gripHandle(tr('sb.folder.dragGrip')));
+    const picking = state.copyPick instanceof Set;
+    if (picking) {
+      const box = el('input', 'pmz-copy-check');
+      box.type = 'checkbox';
+      box.checked = state.copyPick.has(folder.id);
+      box.tabIndex = -1; // 整列可點;勾選框只是顯示
+      head.appendChild(box);
+      if (box.checked) head.classList.add('pmz-picked');
+    }
     head.appendChild(el('span', 'pmz-caret', folder.collapsed ? '▸' : '▾'));
     // 圖示平時只是圖示:點下去跟點標題一樣是展開/收合。要換圖示請按 ✎(見下方)
     const iconWrap = el('span', 'pmz-folder-iconbtn');
@@ -1947,6 +1996,17 @@
       head.appendChild(fname);
     }
     head.appendChild(el('span', 'pmz-folder-count', String(folderGameTotal(folder)))); // 只算目前分頁那一款
+    if (picking) {
+      // 勾選模式:點整列 = 勾/取消,不收合;其他操作鈕先藏起來免得誤按
+      onActivate(head, () => {
+        if (state.copyPick.has(folder.id)) state.copyPick.delete(folder.id);
+        else state.copyPick.add(folder.id);
+        render();
+      });
+      wrap.appendChild(head);
+      body.appendChild(wrap);
+      return;
+    }
     if (!depth) {
       head.appendChild(iconBtn('plus', tr('sb.folder.addSub'), () => addFolder(folder.id)));
     }
@@ -1954,6 +2014,7 @@
       state.editingFolderId = editing ? null : folder.id;
       render();
     }, editing ? 'pmz-on' : ''));
+    head.appendChild(iconBtn('copy', tr('sb.folder.copy'), () => copyFolders([folder.id])));
     head.appendChild(iconBtn('trash', tr('sb.folder.delete'), () => deleteFolder(folder), 'pmz-danger'));
     onActivate(head, () => {
       if (state.editingFolderId === folder.id) return; // 改名中不要順手把資料夾收起來
@@ -2046,7 +2107,16 @@
     });
     foldBtn.disabled = !shown.length;
     top.appendChild(foldBtn);
+    const picking = state.copyPick instanceof Set;
+    const copyBtn = iconBtn('copy', tr('sb.folder.copyMode'), () => {
+      state.copyPick = picking ? null : new Set();
+      state.dataMsg = null;
+      render();
+    }, picking ? 'pmz-on' : '');
+    copyBtn.disabled = !shown.length;
+    top.appendChild(copyBtn);
     body.appendChild(top);
+    if (picking && shown.length) renderCopyBar(body, shown);
     otherScopeNote(body, all.filter((b) => !onThisSite(b)).length, 'sb.bm.otherScope');
     if (state.addFormOpen && cur) body.appendChild(buildAddForm(cur));
 

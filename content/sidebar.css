@@ -859,6 +859,14 @@ body.pmz-hl-pseudo .item-mod--pseudo .lc.s { color: #ffe8b8; }
 .pmz-bm-top .pmz-gametabs { flex: 1; min-width: 0; margin-bottom: 0; }
 .pmz-bm-top .pmz-gametabs .pmz-seg-btn { padding: 4px 6px; white-space: nowrap; }
 .pmz-bm-top .pmz-act { flex: none; white-space: nowrap; }
+/* 多選複製模式的工具列與勾選 */
+.pmz-copybar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; padding: 6px 8px; border: 1px solid #5a4a2e; border-radius: 6px; background: #241d14; }
+.pmz-copybar-text { flex: 1; min-width: 120px; color: #e8d5b0; font-size: 12px; }
+.pmz-copybar .pmz-act { flex: none; white-space: nowrap; }
+.pmz-copybar .pmz-act:disabled { opacity: 0.45; cursor: default; }
+.pmz-copybar .pmz-copy-go:not(:disabled) { border-color: #c9a66b; color: #ffe8b8; }
+.pmz-copy-check { margin: 0 2px 0 0; accent-color: #c9a66b; pointer-events: none; flex: none; }
+.pmz-folder-head.pmz-picked { background: #33291d; }
 .pmz-bm-top .pmz-act:disabled, .pmz-bm-top .pmz-iconact:disabled { opacity: 0.45; cursor: default; }
 
 /* ── 匯入:先攤開檔案內容再讓使用者決定 ── */

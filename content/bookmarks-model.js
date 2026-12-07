@@ -304,6 +304,35 @@
     return list;
   }
 
+  // ── 複製資料夾(使用者 2026-12-08:單一或複數複製,全部內容複製成新的)──
+  // 複本是**完全獨立的新資料**:資料夾與書籤一律換新 id(沿用會讓拖曳/刪除對錯目標),
+  // 其餘欄位(圖示、收合、空間、書籤的聯盟/釘選/查詢條件…)照抄。
+  //   · 第一層資料夾 → 連同它的子資料夾一起複製;只有第一層的名稱加「(複製)」
+  //   · 子資料夾 → 複製到同一個父底下
+  //   · 同時選了父與它的子 → 子已經跟著父複製,不再另外複製一份
+  // 複本插在原資料夾那一組(自己 + 子資料夾)的後面。回傳新陣列,不改原陣列。
+  function cloneFolder(src, over) {
+    const copy = JSON.parse(JSON.stringify(src));
+    copy.id = newId('fd');
+    copy.bookmarks = (Array.isArray(copy.bookmarks) ? copy.bookmarks : []).map((b) => ({ ...b, id: newId('bm') }));
+    return Object.assign(copy, over);
+  }
+  function duplicateFolders(folders, ids) {
+    const list = (Array.isArray(folders) ? folders : []).slice();
+    const pick = new Set(Array.isArray(ids) ? ids : [ids]);
+    const sources = list.filter((f) => pick.has(f.id) && !(f.parentId && pick.has(f.parentId)));
+    const created = [];
+    for (const src of sources) {
+      const kids = src.parentId ? [] : childFolders(list, src.id);
+      const top = cloneFolder(src, { name: tr('bm.copyName', '{name}(複製)', { name: src.name }) });
+      const group = [top, ...kids.map((k) => cloneFolder(k, { parentId: top.id }))];
+      const at = Math.max(...[src, ...kids].map((f) => list.indexOf(f)));
+      list.splice(at + 1, 0, ...group);
+      created.push(...group);
+    }
+    return { folders: list, created, bookmarks: countBookmarks(created) };
+  }
+
   function countBookmarks(folders) {
     return (Array.isArray(folders) ? folders : []).reduce((n, f) => n + (f.bookmarks?.length ?? 0), 0);
   }
@@ -1010,6 +1039,7 @@
     folderDropZone,
     planFolderDrop,
     applyFolderDrop,
+    duplicateFolders,
     countBookmarks,
     countByGame,
     filterFoldersByGame,
