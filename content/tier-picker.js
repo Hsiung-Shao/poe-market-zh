@@ -265,9 +265,10 @@
 
   // 面板位置(純計算):控制項下方靠左;下方放不下就放上方,兩邊都不夠就貼齊視窗上緣、高度縮到視窗內。
   // r = 控制項的框、h = 面板內容高度;回傳 { left, top, maxHeight }(一律用 top,不會超出視窗)
-  function placePanel(r, h, vw, vh, w) {
+  // x0 / x1 = 可用的水平範圍(預設整個視窗;側欄開著時扣掉側欄,面板才不會蓋到 / 超出側欄後面)
+  function placePanel(r, h, vw, vh, w, x0 = 0, x1 = vw) {
     const M = 8;
-    const left = Math.max(M, Math.min(r.left, vw - w - M));
+    const left = Math.max(x0 + M, Math.min(r.left, x1 - w - M));
     // 控制項被捲到視窗外(鍵盤聚焦後捲動再按 Enter)→ 上下緣先夾進視窗,面板就貼著視窗上 / 下緣出現
     const clampY = (y) => Math.min(vh - M + 2, Math.max(M - 2, y));
     const rTop = clampY(r.top);
@@ -279,6 +280,18 @@
     // 兩邊都放不下完整內容:放空間大的那邊、可捲動;空間太小(< 120)就整個視窗都給它
     if (Math.max(below, above) < 120) return { left, top: M, maxHeight: vh - 2 * M };
     return below >= above ? { left, top: rBottom + 2, maxHeight: below } : { left, top: M, maxHeight: above };
+  }
+
+  // 視窗裡沒被側欄(展開的面板 + 全高直立欄)佔住的水平範圍 [x0, x1]
+  function usableX(vw) {
+    let x0 = 0, x1 = vw;
+    for (const e of document.querySelectorAll('.pmz-panel.pmz-open, .pmz-rail.pmz-rail-full')) {
+      const b = e.getBoundingClientRect?.();
+      if (!b || b.width <= 0) continue;
+      if (b.left + b.width / 2 > vw / 2) x1 = Math.min(x1, b.left);
+      else x0 = Math.max(x0, b.right);
+    }
+    return x1 - x0 >= 256 ? [x0, x1] : [0, vw]; // 剩太窄就不扣(寧可蓋到側欄也不要擠成一條)
   }
 
   function closePanel() {
@@ -491,9 +504,10 @@
     const r = ctrl.getBoundingClientRect?.() ?? { left: 0, top: 0, bottom: 0 };
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 800;
-    const w = Math.min(useTabs ? 680 : 560, vw - 16);
+    const [x0, x1] = usableX(vw);
+    const w = Math.max(240, Math.min(useTabs ? 680 : 560, x1 - x0 - 16));
     el.style.width = `${w}px`;
-    const p = placePanel(r, el.scrollHeight || 0, vw, vh, w);
+    const p = placePanel(r, el.scrollHeight || 0, vw, vh, w, x0, x1);
     el.style.left = `${p.left}px`;
     el.style.top = `${p.top}px`;
     el.style.maxHeight = `${p.maxHeight}px`;
@@ -807,6 +821,6 @@
   globalThis.__pmzTierPickerInternals = {
     tierInfo, computeValue, excludedReason, familiesFor, familyLabels, isPartial, variantLabel,
     renderRow, rescan, useLadders, applySetting, applyLang, state, targets, stat, GAME, CACHE_KEY, VERIFIED_TEXT_ONLY, PH,
-    placePanel, titleOf, togglePanel, closePanel, PANEL,
+    placePanel, usableX, titleOf, togglePanel, closePanel, PANEL,
   };
 })();

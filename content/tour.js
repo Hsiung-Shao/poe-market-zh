@@ -215,13 +215,22 @@
     return fallback ?? firstVisible(SEL.tail);
   }
 
-  // 快捷鈕:第一個看得見的;都藏著(沒滑過)就框第一個所在的那一欄
+  // 快捷鈕:平時藏著、滑過那一列才出現。導覽這一步把第一個看得見的那一列標上 LINKS_ROW,
+  // CSS(sidebar.css)讓那一列的 W / Db 直接顯示,框就框在鈕本身。
+  // ⚠ 使用者 2026-12-07 回報:舊版框的是鈕所在那一欄(物品圖示),鈕沒出現,看不出 W / Db 在哪。
+  //   設定關著時(html 沒有 pmz-result-links-on)CSS 不會顯示,退回框那一欄。
+  const LINKS_ROW = 'pmz-tour-links-row';
+  function clearLinksRow() {
+    for (const n of document.querySelectorAll(`.${LINKS_ROW}`)) n.classList.remove(LINKS_ROW);
+  }
   function linksAnchor() {
     const shown = firstVisible(SEL.links);
     if (shown) return shown;
     for (const n of document.querySelectorAll(SEL.links)) {
       const cell = n.parentElement;
-      if (cell && visibleRect(cell)) return cell;
+      if (!cell || !visibleRect(cell)) continue;
+      n.closest(SEL.row)?.classList.add(LINKS_ROW);
+      return visibleRect(n) ? n : cell;
     }
     return null;
   }
@@ -505,6 +514,7 @@
     if (r.demoUsed) postDemo('cleanup', `${r.id}-end`);
     for (const done of r.reqs.values()) done({ ok: false, why: 'ended' });
     r.root.remove();
+    clearLinksRow();
     try { r.env.api?.setDemo?.(false); } catch (_) { /* 側邊欄不在了 */ }
     if (r.env.api && r.saved) r.env.api.restore(r.saved);
     if (reason === 'done' || reason === 'skip') {
@@ -699,6 +709,7 @@
     const r = run;
     r.i = i;
     const step = r.steps[i];
+    if (step.id !== 'links') clearLinksRow();
     // 頁面上的步驟:側邊欄回到導覽前的樣子(官網內容的位置就是使用者平常看到的位置)
     try {
       r.env.api?.setDemo?.(!!step.sidebarDemo); // 書籤 / 歷史 / 物價用示範資料,其他步驟換回真的

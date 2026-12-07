@@ -983,6 +983,19 @@ html.pmz-hide-mod-btns.pmz-hide-tier-badges .pmz-mod-tail { display: none; }
        html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)) > .lc.s {
   max-width: calc(100% - var(--pmz-tw) - 44px);                /* 尾巴 + 間距 + 挪過的 P10 欄 */
 }
+/* 窄視窗(2026-12 使用者回報):官網新版 .item-popup 有 min-width:400px,內容區被側欄擠窄時物品卡
+   溢出中欄、尾巴(徽章 ＋ −)壓到右邊價格 / 賣家欄。結果列裡讓卡片跟著中欄縮,詞綴照 ③ 換行;
+   標題列(官方 min-width:max-content)改成單行省略。 */
+#trade .resultset .row > .middle { min-width: 0; }
+#trade .resultset .row > .middle .item-popup { min-width: 0 !important; max-width: 100%; }
+#trade .resultset .row > .middle .item-popup__header { min-width: 0; }
+#trade .resultset .row > .middle .item-popup__header-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 窄卡片滑過時,官方右欄群組名(黑底「格擋的」「顯著的 (≥50)」)會整塊蓋在詞綴文字上 →
+   卡片窄時改掛在該條詞綴下方(左欄 [2—3] 也一樣),滑過的那條詞綴本身不被遮住 */
+@container (max-width: 460px) {
+  .item-mod:hover > .lc.r { top: 100%; z-index: 2; }
+  .item-mod:hover > .lc.l > .d { position: absolute; left: 0; top: 100%; z-index: 2; white-space: nowrap; }
+}
 /* 徽章固定寬(同一語言下每條一樣寬 → 左右緣都對齊),字置中;放不下的(多條合計又帶 ✓▼)
    以 … 截斷,完整內容在滑過提示裡 */
 .pmz-tier-badge {
@@ -1333,6 +1346,8 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
   gap: 3px; align-items: center;
 }
 html.pmz-result-links-on .resultset .row:hover .pmz-wiki-links { display: inline-flex; }
+/* 導覽「poedb / wiki 快捷鈕」那一步:被標記的那一列不用滑過就顯示(content/tour.js linksAnchor) */
+html.pmz-result-links-on .resultset .row.pmz-tour-links-row .pmz-wiki-links { display: inline-flex; }
 .pmz-link {
   min-width: 24px;
   padding: 1px 5px;

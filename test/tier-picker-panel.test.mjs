@@ -305,6 +305,17 @@ test('P6 左右位置夾在視窗內', () => {
   }
 });
 
+test('P6b 側欄開著時面板夾在側欄外側(右側欄 / 左側欄)', () => {
+  // 右側欄:面板左緣 ≥ 8、右緣 ≤ 側欄左緣 - 8(2026-12 使用者回報 ≈T▾ 面板超出右邊、被側欄蓋住)
+  const x1 = 820;
+  const p = placePanel({ left: 700, top: 80, bottom: 100 }, 200, VW, 800, W, 0, x1);
+  assert.ok(p.left + W <= x1 - 8 && p.left >= 8, `left=${p.left}`);
+  // 左側欄
+  const x0 = 460;
+  const q = placePanel({ left: 100, top: 80, bottom: 100 }, 200, VW, 800, W, x0, VW);
+  assert.ok(q.left >= x0 + 8 && q.left + W <= VW - 8, `left=${q.left}`);
+});
+
 // 控制項在視窗外 / 半截超出時,面板本身仍須完整落在視窗內(上下各留 8px)
 function assertInViewport(r, h = 200, vh = 800) {
   const p = placePanel(r, h, VW, vh, W);
