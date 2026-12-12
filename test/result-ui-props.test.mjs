@@ -31,9 +31,10 @@ test('P2 PoE1 裝備與寶石的屬性名翻成中文', () => {
   assert.equal(t('Stack Size'), '堆疊數量');
 });
 
-test('P3 PoE2 不套用 PoE1 的屬性名', () => {
+test('P3 PoE2 用自己的屬性表,不套用 PoE1 專有的', () => {
   const t = load('/trade2/search/poe2/Standard');
-  assert.equal(t('Area Level'), null);
+  assert.equal(t('Map Tier'), null);
+  assert.equal(t('Waystone Tier'), '換界石階級');
   assert.equal(t('Item Level'), '物品等級');
 });
 
@@ -67,9 +68,11 @@ test('P6 範圍屬性的大小值翻成中文', () => {
   }
 });
 
-test('P7 範圍屬性以外的同字不動,PoE2 不套用', () => {
+test('P7 範圍屬性以外的同字不動,PoE2 珠寶的範圍也翻', () => {
   assert.equal(swap('/trade/search/Standard', 'Large', null), 'Large');
   assert.equal(swap('/trade/search/Standard', 'Medium', '品質: Medium'), 'Medium');
-  assert.equal(swap('/trade2/search/poe2/Standard', 'Large', 'Radius: Large'), 'Large');
-  assert.equal(load('/trade2/search/poe2/Standard')('Limited to'), null);
+  assert.equal(swap('/trade2/search/poe2/Standard', 'Large', null), 'Large');
+  assert.equal(swap('/trade2/search/poe2/Standard', 'Large', 'Radius: Large'), '大');
+  assert.equal(swap('/trade2/search/poe2/Standard', 'Medium-Small', '範圍: Medium-Small'), '中至小');
+  assert.equal(load('/trade2/search/poe2/Standard')('Limited to'), '僅限');
 });

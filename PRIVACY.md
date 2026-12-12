@@ -1,10 +1,10 @@
 # Poe Market Zh 隱私權政策 / Privacy Policy
 
-最後更新:2026-11-20
+最後更新:2026-12-12
 
 ## 中文
 
-**Poe Market Zh**(以下稱「本擴充」)是 Path of Exile 官方交易站的輔助瀏覽器擴充,支援國際服(pathofexile.com)與台服(pathofexile.tw)的 PoE1(/trade)與 PoE2(/trade2):提供搜尋書籤側邊欄、詞綴篩選按鈕與 Path of Building 匯入,並可選擇把國際服交易站介面在地化為繁體中文;另可選擇把 pobb.in 的頁面文字顯示為繁體中文,以及在 poe.ninja 的角色頁附上中英對照。擴充介面可選中文或 English。
+**Poe Market Zh**(以下稱「本擴充」)是 Path of Exile 官方交易站的輔助瀏覽器擴充,支援國際服(pathofexile.com 與 PoE2 新官網 pathofexile2.com)與台服(pathofexile.tw)的 PoE1(/trade)與 PoE2(/trade2):提供搜尋書籤側邊欄、詞綴篩選按鈕與 Path of Building 匯入,並可選擇把國際服交易站介面在地化為繁體中文;另可選擇把 pobb.in 的頁面文字顯示為繁體中文,以及在 poe.ninja 的角色頁附上中英對照。擴充介面可選中文或 English。
 
 ### 資料收集
 本擴充**不會將任何使用者資料傳送給開發者或第三方**,包括但不限於:瀏覽紀錄、搜尋內容、帳號資訊、遊戲資料、裝置識別碼。本擴充不含任何分析、追蹤或廣告元件。
@@ -52,7 +52,7 @@
 
 ## English
 
-**Poe Market Zh** ("the Extension") is a browser extension for the official Path of Exile trade site. It works on the international (pathofexile.com) and Taiwan (pathofexile.tw) trade sites for PoE1 (/trade) and PoE2 (/trade2), adding a search bookmarks sidebar, mod filter buttons and Path of Building import, and can optionally localize the international trade site into Traditional Chinese. It can also optionally show the text of pobb.in pages in Traditional Chinese, and add a Chinese / English reference line on poe.ninja character pages. The Extension's own interface is available in English or Chinese.
+**Poe Market Zh** ("the Extension") is a browser extension for the official Path of Exile trade site. It works on the international (pathofexile.com and the new PoE2 site pathofexile2.com) and Taiwan (pathofexile.tw) trade sites for PoE1 (/trade) and PoE2 (/trade2), adding a search bookmarks sidebar, mod filter buttons and Path of Building import, and can optionally localize the international trade site into Traditional Chinese. It can also optionally show the text of pobb.in pages in Traditional Chinese, and add a Chinese / English reference line on poe.ninja character pages. The Extension's own interface is available in English or Chinese.
 
 ### Data Collection
 The Extension does **not send any user data to the developer or to third parties**, including but not limited to browsing history, search queries, account information, game data, or device identifiers. It contains no analytics, tracking, or advertising components.

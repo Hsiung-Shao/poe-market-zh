@@ -40,7 +40,8 @@
   // 珠寶的限制與範圍(clientstrings JewelItemLimit / JewelRadius* / *JewelLimit)
   Object.assign(POE1_PROPS, { 'Limited to': '僅限', Radius: '範圍', '1 Historic': '1 威宏史觀', '1 Survival': '1 存活' });
   // 大小值是一般英文單字,只在「範圍」那一行裡換
-  const RADIUS = { Small: '小', Medium: '中', Large: '大', 'Very Large': '非常大', Massive: '巨大', Variable: '可變的' };
+  const RADIUS = { Small: '小', Medium: '中', Large: '大', 'Very Large': '非常大', Massive: '巨大', Variable: '可變的',
+    'Very Small': '非常小', 'Medium-Small': '中至小', 'Medium-Large': '中至大' };
   const IS_POE1 = !/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '')
     && !/(^|\.)pathofexile2\.com$/.test(globalThis.location?.hostname ?? '');
   if (IS_POE1) Object.assign(EXACT, POE1_PROPS);
@@ -115,7 +116,7 @@
     const text = raw?.trim();
     if (!text) return;
     let zh = translateText(text); // 先比對(便宜),對上了才查祖先
-    if (zh == null && IS_POE1 && Object.hasOwn(RADIUS, text)
+    if (zh == null && Object.hasOwn(RADIUS, text)
       && /^\s*(Radius|範圍)\s*:/.test(node.parentElement?.closest?.('.item-property')?.textContent ?? '')) zh = RADIUS[text];
     if (zh == null || skipped(node)) return;
     const at = raw.indexOf(text);

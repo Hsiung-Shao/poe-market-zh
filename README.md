@@ -1,6 +1,6 @@
 # Poe Market Zh
 
-Path of Exile 國際服交易站中文化擴充,**PoE1(`pathofexile.com/trade`)與 PoE2(`pathofexile.com/trade2`)都支援**,依網址自動判斷;另附書籤、歷史與物價。與 poe-trade-mate(內部完整版)擴充 id 不同,可同時載入(建議只啟用其中一個,避免互搶官網 lscache 快取;兩者的 CSS class 與設定鍵已分別使用 `pmz-` / `ptm-` 前綴,不會互相覆寫)。
+Path of Exile 國際服交易站中文化擴充,**PoE1(`pathofexile.com/trade`)與 PoE2(新官網 `pathofexile2.com/trade`、舊網址 `pathofexile.com/trade2`)都支援**,依網址自動判斷;另附書籤、歷史與物價。與 poe-trade-mate(內部完整版)擴充 id 不同,可同時載入(建議只啟用其中一個,避免互搶官網 lscache 快取;兩者的 CSS class 與設定鍵已分別使用 `pmz-` / `ptm-` 前綴,不會互相覆寫)。
 
 - **PoE1 / PoE2 雙站**:同一支擴充依網址判斷(`/trade2/…` 或 `/trade/<聯盟>/poe2/…` 就是 PoE2),
   兩款的翻譯資料、官網 lscache 鍵與聯盟設定**各自獨立**(PoE1 既有的鍵一個都沒動);
@@ -54,7 +54,8 @@ Path of Exile 國際服交易站中文化擴充,**PoE1(`pathofexile.com/trade`)�
 ### 物價是選用功能
 
 物價要讀 `poe.ninja` 的公開匯率,而**新增 `host_permissions` 會讓 Chrome 在擴充更新後
-停用它、等使用者手動重新授權** —— 不能為了一個附加功能打斷所有現有使用者。所以
+停用它、等使用者手動重新授權** —— 不能為了一個附加功能打斷所有現有使用者。
+(唯一的例外是 PoE2 新官網 `pathofexile2.com`:那是主功能要跑的網站,330.10.0 起直接內建。)所以
 poe.ninja 放在 `optional_host_permissions`,安裝或更新後會自動開一次授權頁詢問
 (只問一次,`ninjaAsked` 記在 storage),之後可在側邊欄 ⚙「聯盟與物價」的「物價查詢」開關
 自行開關。content script 沒有 `chrome.permissions`,所以側邊欄的開關是請背景代要(`bg/perms.js`:

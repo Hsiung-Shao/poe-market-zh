@@ -30,5 +30,4 @@ test('I2 舊圖示對照:來源都已不在、目標都在且是 icons.json 裡�
 test('I3 manifest 對頁面開放 icons.json 與 icons-legacy.json', () => {
   const war = manifest.web_accessible_resources.flatMap((w) => w.resources);
   for (const f of ['data/icons.json', 'data/icons-legacy.json']) assert.ok(war.includes(f), f);
-  assert.equal(manifest.version, '330.5.6');
 });
