@@ -340,18 +340,20 @@ async function main() {
 
   if (!translation && needTranslation) {
     // 這一款尚未建置(全新安裝,或第一次開這款的交易站):觸發背景建置,並讓官網等它一下。
-    // 等得到 → 這一頁就是中文;逾時 → 先放行英文,結果列在建好後自己補翻(content/results.js),
-    // 下拉選單要下次載入才生效。
+    // 等得到 → 這一頁就是中文;逾時 → 先放行英文,建好後自動重載(見下)。
     tellPage('building');
-    await withTimeout(
-      chrome.runtime.sendMessage({ t: 'translation:build', game: PMZ_GAME.id }).catch(() => {}),
-      FIRST_BUILD_WAIT_MS
-    );
+    const build = chrome.runtime.sendMessage({ t: 'translation:build', game: PMZ_GAME.id }).catch(() => {});
+    await withTimeout(build, FIRST_BUILD_WAIT_MS);
     const built = await chrome.storage.local.get([K.translation, K.updated, K.uiExtra]);
     translation = built[K.translation];
     if (!translation) {
       tellPage('none');
-      dbg(`[PTM/${PMZ_TAG}] 翻譯資料建置中,完成後重新整理頁面即生效`);
+      dbg(`[PTM/${PMZ_TAG}] 翻譯資料建置中,完成後自動重新載入`);
+      // 這一頁的下拉已經是英文。建好後使用者還沒碰過頁面就替他重載一次;碰過就不動(會丟掉他正在填的條件)。
+      // 重載後資料已在,不會再走到這裡,所以不會連續重載。
+      await build;
+      const late = (await chrome.storage.local.get(K.translation))[K.translation];
+      if (late && !navigator.userActivation?.hasBeenActive) location.reload();
       return;
     }
     updated = built[K.updated];

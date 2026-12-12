@@ -7,14 +7,12 @@ import { handleSitesMessage, syncSiteScripts } from './bg/sites.js';
 import { handleTiersMessage } from './bg/tiers.js';
 import { handlePermissionMessage } from './bg/perms.js';
 import { openTradeSettings } from './bg/open-settings.js';
+import { GAMES } from './shared/games.js';
 
 // 要建哪幾款遊戲的資料:**依使用者實際開過的交易站決定**(使用者 2026-08-26 裁定)。
 // content/bootstrap.js 每次在 /trade/ 或 /trade2/ 上跑起來就記一筆 gamesSeen[game]。
-// 兩款全建會讓每次重建從 8 個端點變 16 個、chrome.storage 用量約翻倍,
-// 而多數人只玩其中一款。
-// ⚠ 全新安裝時 gamesSeen 是空的 —— 這時只建 PoE1,維持「裝完打開交易站就有中文」
-//   的既有行為;PoE2 在第一次開 /trade2/ 時觸發建置,重新整理後生效
-//   (與首次安裝完全相同的體驗,不是回歸)。
+// ⚠ 這是「定期更新」的清單。從沒建過的那款由 bg/translation.js 的 prebuildOthers 補建一次
+//   (2026-12-12 起),所以第一次換過去也是中文。
 async function gamesToBuild() {
   const { gamesSeen } = await chrome.storage.local.get('gamesSeen');
   const seen = Object.keys(gamesSeen ?? {});
@@ -57,6 +55,13 @@ function syncSites() {
   syncSiteScripts().catch((err) => console.warn('[PTM] 網站中文化註冊失敗:', err));
 }
 chrome.runtime.onStartup?.addListener(syncSites);
+// 開瀏覽器時先把過期的資料更新好,當天第一次開交易站就是最新的(門檻同 content/bootstrap.js 的 STALE_MS)
+chrome.runtime.onStartup?.addListener(async () => {
+  for (const g of await gamesToBuild()) {
+    const key = GAMES[g]?.store.updated;
+    if (key && Date.now() - ((await chrome.storage.local.get(key))[key] ?? 0) > 6 * 60 * 60 * 1000) buildTranslation(g);
+  }
+});
 chrome.permissions.onAdded?.addListener(syncSites);
 chrome.permissions.onRemoved?.addListener(syncSites);
 

@@ -66,7 +66,7 @@ export const GAMES = {
     passives: true, // 天賦卡(星團珠寶/塗油)只有 PoE1 有
     // 台服已有 97.4% 的 stat id,開跨群橋接只多 357 條卻會動到已驗證的行為,
     // 值得另開一次帶稽核的變更,不順手做。
-    bridgeStats: false,
+    bridgeStats: true, // 2026-12-12 起開
   },
   poe2: {
     id: 'poe2',

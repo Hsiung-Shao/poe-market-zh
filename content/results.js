@@ -302,6 +302,11 @@
     if (!field) { stat.noField++; return null; }
     const hit = state.statIdMap[field.slice(STAT_FIELD_PREFIX.length)];
     if (!hit) return null;
+    if (hit.order) {
+      // 中英文數值順序相反(ggpk2.json 的 statById):先照英文順序抓出數值,再依 order 填進中文
+      const nums = renderStat(text, hit.en, hit.order.map(() => '#').join('\u0001'))?.split('\u0001');
+      return nums ? fillTemplate(hit.zh, hit.order.map((i) => nums[i])) : null;
+    }
     const direct = renderStat(text, hit.en, hit.zh);
     if (direct) return direct;
     // ⚠ `(Local)` 是**交易站篩選清單**的消歧義後綴,物品那一行根本不會印它

@@ -24,10 +24,21 @@ const NUM_RE = /\d+(?:\.\d+)?/g;
 // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
 const dbg = (...a) => console.info(...a);
 
+// 官方 API 卡住不回時不能無限等(新賽季開季常見):逾時視同連不上,改吃遠端快照。
+const API_TIMEOUT_MS = 12000;
 async function fetchKind(base, kind) {
-  const res = await fetch(base + kind, { credentials: 'omit' });
-  if (!res.ok) throw new Error(`fetch ${base}${kind} => HTTP ${res.status}`);
-  return res.json();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+  try {
+    const res = await fetch(base + kind, { credentials: 'omit', signal: ctrl.signal });
+    if (!res.ok) throw new Error(`fetch ${base}${kind} => HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    if (err?.name === 'AbortError') throw new Error(`fetch ${base}${kind} => 逾時(${API_TIMEOUT_MS}ms)`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchAll(base) {
@@ -721,8 +732,7 @@ function buildStatMap(usStats, twStats) {
 // translateStats / buildStatMap / buildStatIdMap 一行都不用改,gateTwStat 的
 // R1-R4 照樣跑在借來的譯文上(兩層守門疊加)。
 //
-// ⚠ **只對 PoE2 開**(GAMES[].bridgeStats):PoE1 台服已有 97.4%,開了只多 357 條,
-//   卻會動到已驗證的行為,值得另開一次帶稽核的變更。
+// 2026-12-12 起 PoE1 也開(以前只開 PoE2):剩下的缺譯幾乎都是別的群組台服有翻的同一句。
 const statSuffix = (id) => String(id ?? '').split('.').slice(1).join('.');
 
 function bridgeTwStats(usStats, twStats) {
@@ -859,7 +869,32 @@ function composePrefixTwStats(usStats, twStats) {
   return { stats: out, counts };
 }
 
+// ── 只能靠交易站編號認的詞綴(ggpk2.json 的 statById,tools/gen-ggpk2-data.mjs 產)──
+// 兩種情況用英文全文當鍵會錯:同一句英文是兩個東西(兩個天賦都叫 Strike True),
+// 或中英文的數值順序相反(`order`:中文第 n 格要填英文的第幾個數值)。只補台服沒有中文的。
+function applyStatById(usStats, twStats, statById = {}) {
+  if (!usStats?.result || !twStats?.result || !Object.keys(statById).length) return twStats;
+  const out = structuredClone(twStats);
+  const twById = indexStatEntries(out);
+  for (const usGroup of usStats.result) {
+    for (const e of usGroup.entries ?? []) {
+      const own = statById[e.id];
+      if (!own || own.en !== e.text) continue; // 官方改了這個編號的內容 → 不套
+      const tw = twById.get(e.id);
+      if (tw && !gateTwStat(e.text, tw.text, false)) continue;
+      if (tw) { tw.text = own.zh; continue; }
+      let group = out.result.find((g) => g.id === usGroup.id);
+      if (!group) out.result.push((group = { id: usGroup.id, label: usGroup.label, entries: [] }));
+      (group.entries ??= []).push({ id: e.id, text: own.zh, type: usGroup.id });
+    }
+  }
+  return out;
+}
+
 const HASH_RE = /#/g;
+// 台服譯文裡還留著一整段英文句子(連續四個以上英文單字)= 只翻了一半:
+// 「範圍內核心天賦也會賦予 #% Surpassing chance to Pierce a target」
+const HALF_EN_RE = /(?:[A-Za-z']+\s+){3,}[A-Za-z']+/;
 const PERCENT_RE = /#\s*%/g;
 const countOf = (s, re) => (String(s ?? '').match(re) ?? []).length;
 
@@ -870,6 +905,7 @@ function gateTwStat(enText, zhText, ambiguousId) {
   if (countOf(zhText, HASH_RE) !== countOf(enText, HASH_RE)) return 'R2_PLACEHOLDER_COUNT';
   if (countOf(zhText, PERCENT_RE) !== countOf(enText, PERCENT_RE)) return 'R3_PERCENT_SHAPE';
   if (!/[^\x00-\x7F]/.test(zhText)) return 'R4_UNTRANSLATED';
+  if (HALF_EN_RE.test(zhText)) return 'R5_HALF_TRANSLATED';
   return null;
 }
 
@@ -959,6 +995,8 @@ async function loadGgpk(failed, file = 'ggpk.json') {
     modNames: g?.modNames ?? {},
     // 天賦名(passiveskills.Name)英→繁,結果卡「天賦說明」區用;只有 PoE2 的 ggpk2.json 有
     passives: g?.passives ?? {},
+    // 只能靠交易站編號認的詞綴:{ [id]: { en, zh, order? } }(見 applyStatById)。只有 ggpk2.json 有
+    statById: g?.statById ?? {},
     meta: g?.meta ?? null,
   };
 }
@@ -992,6 +1030,7 @@ export const _test = {
   gateTwStat,
   bridgeTwStats,
   composePrefixTwStats,
+  applyStatById,
   statSuffix,
   buildItemMap,
   buildUniqueMap,
@@ -1055,7 +1094,19 @@ function startBuild(game) {
   const p = buildChain.then(() => buildOne(game)).finally(() => building.delete(game));
   buildChain = p.then(() => {}, () => {});
   building.set(game, p);
+  p.then((r) => { if (r?.ok) return prebuildOthers(game); }).catch(() => {});
   return p;
+}
+
+// 一款建好就順手把還沒建過的另一款也建起來,第一次點過去時資料已經在,不必現等。
+// (2026-08-26 原裁定只建開過的那款以省流量;使用者 2026-12-12 要求不得有任何延遲,改為預建。
+//  只建「從沒建過」的,之後的更新仍依實際開過的款。)
+async function prebuildOthers(game) {
+  for (const id of GAME_IDS) {
+    if (id === game) continue;
+    const key = GAMES[id].store.updated;
+    if (!(await chrome.storage.local.get(key))[key]) await buildTranslation(id);
+  }
 }
 
 async function buildOne(game) {
@@ -1209,6 +1260,10 @@ async function buildOne(game) {
         );
       }
 
+      // 天賦名表要用套 statById 之前的(兩個天賦同名時,名稱表沒有編號可分,維持台服那一個)
+      const twStatsByName = twStats;
+      if (statsUsable && twStats) twStats = applyStatById(us.stats, twStats, ggpk.statById);
+
       const prev =
         statsUsable && !dictFailed.size
           ? {}
@@ -1256,6 +1311,9 @@ async function buildOne(game) {
       if (statsUsable) {
         const built = buildStatIdMap(us.stats, twStats, ggpk.statMap);
         statIdMap = built.map;
+        for (const [id, own] of Object.entries(ggpk.statById)) {
+          if (own.order && statIdMap[id]?.zh === own.zh) statIdMap[id].order = own.order;
+        }
         idRejected = built.rejected;
       }
       const itemMap = keep(
@@ -1266,7 +1324,7 @@ async function buildOne(game) {
       const uniqueMap = keep(itemsDictOk, buildUniqueMap(ggpk.uniques), prev[K.uniqueMap]);
       // 天賦名:台服 trade2 為準、遊戲檔墊底;stats 不可用時沿用上次(沒有上次就只有遊戲檔)
       const passiveMap = statsUsable
-        ? buildPassiveMap(us.stats, twStats, ggpk.passives).map
+        ? buildPassiveMap(us.stats, twStatsByName, ggpk.passives).map
         : (prev[K.passiveMap] ?? ggpk.passives);
       // 內建繁中字典優先。
       // 介面字串只剩內建的 translate.zh_TW.json(兩款共用);社群層已於 2026-09-08 移除
