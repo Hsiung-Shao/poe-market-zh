@@ -100,7 +100,14 @@ const TRADE_START_URL = 'https://www.pathofexile.com/trade/search';
 // 權限的查詢 / 要求 / 收回在 bg/perms.js(poe.ninja 與 pobb.in 共用同一套,含 Firefox 退路)
 
 // 點工具列的擴充圖示 = 打開交易站側邊欄的 ⚙ 設定(manifest 沒有 default_popup 才會觸發;bg/open-settings.js)
-chrome.action?.onClicked?.addListener(() => {
+// 在還沒允許的 PoE2 新官網點圖示:直接跳 Chrome 的允許視窗(那一頁還沒有我們的側邊欄,沒有別的入口)。
+// 網址靠 activeTab 拿(點圖示當下才有,不會多出權限警告);request 必須是手勢後第一個非同步動作。
+// 已允許過的 request 會直接回 true、不跳視窗。剛允許的分頁由 permissions.onAdded 重新整理。
+chrome.action?.onClicked?.addListener(async (tab) => {
+  if (/^https:\/\/(www\.)?pathofexile2\.com\//.test(tab?.url ?? '')) {
+    const granted = await chrome.permissions.request({ origins: POE2_SITE.origins }).catch(() => false);
+    if (!granted) return;
+  }
   openTradeSettings().catch((err) => console.warn('[PTM] 開啟交易站設定失敗:', err));
 });
 

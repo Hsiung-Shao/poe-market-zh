@@ -3596,6 +3596,35 @@
     return state.pobbPerm;
   }
 
+  // 舊的 trade2 頁:新官網還沒允許時,在書籤等分頁頂端提醒(設定分頁自己有允許列)。按 × 就不再出現
+  function renderPoe2SiteBanner(body) {
+    if (!IS_POE2 || IS_TW || ON_POE2_SITE || isDemo() || state.tab === 'settings' || state.settings.poe2BannerOff) return;
+    if (state.poe2Perm === null) {
+      checkPoe2Permission().then((ok) => !ok && state.open && render());
+      return;
+    }
+    if (state.poe2Perm) return;
+    const box = el('div', 'pmz-demo-banner pmz-poe2-banner');
+    box.appendChild(el('div', null, tr('sb.poe2Banner')));
+    const btns = el('div', 'pmz-form-btns');
+    const ask = el('button', 'pmz-primary', tr('sb.set.allow'));
+    ask.type = 'button';
+    ask.addEventListener('click', async () => {
+      // ⚠ 必須是點擊後第一個非同步動作(見 bg/perms.js)
+      const res = await chrome.runtime.sendMessage({ t: 'perm:poe2-ask' }).catch(() => null);
+      if (res?.direct) state.poe2Perm = res.granted === true;
+      render();
+    });
+    btns.appendChild(ask);
+    btns.appendChild(actionBtn(tr('sb.poe2Banner.off'), tr('sb.poe2Banner.off'), () => {
+      state.settings.poe2BannerOff = true;
+      persistSettings();
+      render();
+    }));
+    box.appendChild(btns);
+    body.appendChild(box);
+  }
+
   async function checkPoe2Permission() {
     const res = await chrome.runtime.sendMessage({ t: 'perm:poe2' }).catch(() => null);
     state.poe2Perm = res?.granted === true;
@@ -4146,6 +4175,7 @@
     body.textContent = '';
     renderLangChooser(body);
     if (isDemo() && ['bookmarks', 'history', 'prices'].includes(state.tab)) body.appendChild(el('div', 'pmz-demo-banner', tr('sb.demo.banner')));
+    renderPoe2SiteBanner(body);
     if (state.tab === 'bookmarks') renderBookmarks(body);
     else if (state.tab === 'history') renderHistory(body);
     else if (state.tab === 'prices') renderPrices(body);
