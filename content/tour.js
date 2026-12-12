@@ -271,7 +271,6 @@
     {
       id: 'welcome',
       body: (c) => [tr('sb.tour.welcome.body'), c.site === 'tw' ? tr('sb.tour.welcome.tw') : null],
-      toggles: [{ kind: 'poe2' }], // PoE2 新官網授權:新安裝的人只有這裡會被問到
     },
     {
       id: 'rail',
@@ -757,7 +756,7 @@
     const paras = (step.body ? step.body(r.ctx, r.demo) : [tr(`sb.tour.${step.id}.body`)]).filter(Boolean);
     for (const p of paras) r.body.appendChild(el('div', 'pmz-tour-p', p));
     if (step.lang) r.body.appendChild(langChoices());
-    const toggles = (step.toggles ?? []).filter((t) => !t.kind || r.ctx.site === 'intl');
+    const toggles = (step.toggles ?? []).filter((t) => t.kind !== 'ninja' || r.ctx.site === 'intl');
     if (toggles.length) r.body.appendChild(tryBox(step, toggles));
   }
 
@@ -877,19 +876,18 @@
       settle();
     };
     for (const t of toggles) {
-      if (t.kind) { // 選用權限的開關:ninja(物價)、poe2(PoE2 新官網)
-        const k = t.kind;
-        const isOn = r[k] === true;
-        box.appendChild(trySwitch(tr(k === 'ninja' ? 'sb.set.ninja' : 'sb.set.poe2site'), tr(`sb.tour.try.${k}.${isOn ? 'on' : 'off'}`), isOn, async () => {
+      if (t.kind === 'ninja') {
+        const isOn = r.ninja === true;
+        box.appendChild(trySwitch(tr('sb.set.ninja'), tr(isOn ? 'sb.tour.try.ninja.on' : 'sb.tour.try.ninja.off'), isOn, async () => {
           // ⚠ 授權要在點擊當下帶手勢:sendMessage 必須是這裡第一個 await(同 sidebar.js、bg/perms.js)
-          const res = await chrome.runtime.sendMessage({ t: `perm:${k}-${isOn ? 'remove' : 'ask'}` }).catch(() => null);
-          r[k] = isOn ? res?.granted === true : (res?.direct ? res.granted === true : r[k]);
+          const res = await chrome.runtime.sendMessage({ t: isOn ? 'perm:ninja-remove' : 'perm:ninja-ask' }).catch(() => null);
+          r.ninja = isOn ? res?.granted === true : (res?.direct ? res.granted === true : r.ninja);
           r.env.api?.recheckPerms?.();
           rerender();
         }));
-        if (r[k] == null) {
-          r[k] = false;
-          chrome.runtime.sendMessage({ t: `perm:${k}` }).then((res) => { r[k] = res?.granted === true; rerender(); }).catch(() => {});
+        if (r.ninja == null) {
+          r.ninja = false;
+          chrome.runtime.sendMessage({ t: 'perm:ninja' }).then((res) => { r.ninja = res?.granted === true; rerender(); }).catch(() => {});
         }
         continue;
       }

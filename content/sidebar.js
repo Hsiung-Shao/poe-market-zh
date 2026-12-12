@@ -3596,9 +3596,9 @@
     return state.pobbPerm;
   }
 
-  // 舊的 trade2 頁:新官網還沒允許時,在書籤等分頁頂端提醒(設定分頁自己有允許列)。按 × 就不再出現
+  // 新官網是必要網站,一般不會出現。只有瀏覽器沒給權限時(Firefox 更新後、使用者自己關掉網站存取)才在舊的 trade2 頁提醒
   function renderPoe2SiteBanner(body) {
-    if (!IS_POE2 || IS_TW || ON_POE2_SITE || isDemo() || state.tab === 'settings' || state.settings.poe2BannerOff) return;
+    if (!IS_POE2 || IS_TW || ON_POE2_SITE || isDemo() || state.settings.poe2BannerOff) return;
     if (state.poe2Perm === null) {
       checkPoe2Permission().then((ok) => !ok && state.open && render());
       return;
@@ -3762,26 +3762,6 @@
       infoMark(langRow, tr('sb.set.uiLang.info'));
       langRow.appendChild(langSelect(true));
       box.appendChild(langRow);
-      // PoE2 新官網:不分介面語言都要有(書籤、歷史等功能英文介面也用);台服使用者用不到
-      if (!IS_TW) {
-        if (state.poe2Perm === null) checkPoe2Permission().then(() => state.tab === 'settings' && render());
-        const row = el('div', 'pmz-setting-row');
-        row.appendChild(el('span', null, tr('sb.set.poe2site')));
-        infoMark(row, tr('sb.set.poe2site.info'));
-        if (state.poe2Perm) row.appendChild(el('span', 'pmz-granted', tr('sb.set.granted')));
-        else {
-          const ask = el('button', 'pmz-act', tr('sb.set.allow'));
-          ask.type = 'button';
-          ask.addEventListener('click', async () => {
-            // ⚠ 必須是點擊後第一個非同步動作(見 bg/perms.js)
-            const res = await chrome.runtime.sendMessage({ t: 'perm:poe2-ask' }).catch(() => null);
-            if (res?.direct) state.poe2Perm = res.granted === true;
-            render();
-          });
-          row.appendChild(ask);
-        }
-        box.appendChild(row);
-      }
       if (showTrade) {
         switchRow(box, tr('sb.set.translate'), state.language === 'zh_tw', (on) => {
           const val = on ? 'zh_tw' : 'us';

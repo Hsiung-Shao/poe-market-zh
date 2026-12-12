@@ -42,42 +42,10 @@ export function syncSiteScripts() {
   return run;
 }
 
-// ── PoE2 新官網 https://pathofexile2.com(2026-12 起 PoE2 市集搬到這裡)──
-// 放進 host_permissions / manifest 的 matches 會讓 Chrome 在更新後停用**所有人**的擴充(只玩 PoE1 的也一樣),
-// 所以走選用權限 + 動態註冊。腳本清單直接取自 manifest 國際服那幾組,不另寫一份。
-// ⚠ 掛整個網域而不是 /trade/*:新官網是單頁應用,從首頁點進 Trade 不會重新載入頁面,只掛 /trade/* 就不會啟動。
-//   不在交易頁時各腳本自己不動作(sidebar.js onTradePage、ui-strings.js onTradePage)。
-// ⚠ 同一個 world + 時機合成一組:各組之間的先後順序沒有保證,合在一起才能維持 manifest 的載入順序。
-export const POE2_SITE = { origins: ['https://pathofexile2.com/*'], prefix: 'pmz-poe2site-' };
-export function poe2SiteScripts(manifest) {
-  const groups = new Map();
-  for (const e of manifest.content_scripts ?? []) {
-    if (!(e.matches ?? []).some((m) => m.startsWith('https://www.pathofexile.com/trade2/'))) continue;
-    const world = e.world ?? 'ISOLATED';
-    const runAt = e.run_at ?? 'document_idle';
-    const id = `${POE2_SITE.prefix}${world}-${runAt}`.toLowerCase();
-    const g = groups.get(id) ?? { id, matches: POE2_SITE.origins, js: [], css: [], world, runAt, persistAcrossSessions: true };
-    for (const f of e.js ?? []) if (!g.js.includes(f)) g.js.push(f);
-    for (const f of e.css ?? []) if (!g.css.includes(f)) g.css.push(f);
-    groups.set(id, g);
-  }
-  return [...groups.values()].map((g) => (g.css.length ? g : (({ css, ...rest }) => rest)(g)));
-}
-
-async function syncPoe2Site() {
-  const want = (await chrome.permissions.contains({ origins: POE2_SITE.origins }).catch(() => false))
-    ? poe2SiteScripts(chrome.runtime.getManifest()) : [];
-  const have = (await chrome.scripting.getRegisteredContentScripts()).filter((s) => s.id.startsWith(POE2_SITE.prefix));
-  const same = (a) => want.some((b) => a.id === b.id && JSON.stringify([a.js ?? [], a.css ?? []]) === JSON.stringify([b.js ?? [], b.css ?? []]));
-  // 擴充更新後清單可能變了:不一樣的整組拿掉重掛
-  const drop = have.filter((s) => !same(s)).map((s) => s.id);
-  if (drop.length) await chrome.scripting.unregisterContentScripts({ ids: drop });
-  const kept = new Set(have.map((s) => s.id).filter((id) => !drop.includes(id)));
-  const add = want.filter((s) => !kept.has(s.id));
-  if (add.length) await chrome.scripting.registerContentScripts(add);
-}
-
-// 剛允許:已經開著的新市集分頁要重新整理才掛得上腳本,替使用者做
+// PoE2 新官網(2026-12)是必要網站,腳本直接寫在 manifest(使用者 2026-12-12 裁定:不另外要求允許)。
+// ⚠ manifest 掛整個網域而不是 /trade/*:那裡是單頁應用,從首頁點進 Trade 不會重新載入頁面。
+// 只有瀏覽器沒給權限的情況(Firefox 更新後、或使用者自己關掉網站存取)才會走到這裡:剛允許就替他重新整理。
+export const POE2_ORIGIN = 'https://pathofexile2.com/*';
 export async function reloadPoe2Tabs() {
   const tabs = await chrome.tabs.query({ url: 'https://pathofexile2.com/trade*' }).catch(() => []);
   for (const t of tabs) chrome.tabs.reload(t.id).catch(() => {});
@@ -85,8 +53,6 @@ export async function reloadPoe2Tabs() {
 
 async function syncOnce() {
   if (!chrome.scripting?.registerContentScripts) return { ok: false, error: 'scripting API 不可用' };
-  // 不看介面語言:English 也要有書籤、側邊欄。失敗不能拖垮下面兩站
-  await syncPoe2Site().catch((err) => console.warn('[PTM] PoE2 新官網註冊失敗:', err));
   const flags = await chrome.storage.local.get(Object.values(SITES).map((s) => s.flag));
   const want = [];
   // English 介面 / 還原英文:與交易站同一道守門,一個中文字都不換(中文資料也已被清掉)

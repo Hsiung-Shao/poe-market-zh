@@ -19,19 +19,18 @@
   "permissions": [
     "storage",
     "unlimitedStorage",
-    "scripting",
-    "activeTab"
+    "scripting"
   ],
   "host_permissions": [
     "https://www.pathofexile.com/*",
     "https://pathofexile.com/*",
     "https://pathofexile.tw/*",
+    "https://pathofexile2.com/*",
     "https://raw.githubusercontent.com/*"
   ],
   "optional_host_permissions": [
     "https://poe.ninja/*",
-    "https://pobb.in/*",
-    "https://pathofexile2.com/*"
+    "https://pobb.in/*"
   ],
   "web_accessible_resources": [
     {
@@ -56,7 +55,8 @@
         "https://www.pathofexile.com/trade/*",
         "https://pathofexile.com/trade/*",
         "https://www.pathofexile.com/trade2/*",
-        "https://pathofexile.com/trade2/*"
+        "https://pathofexile.com/trade2/*",
+        "https://pathofexile2.com/*"
       ],
       "js": [
         "page/trade-data.js",
@@ -74,7 +74,8 @@
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile.com/trade2/*",
         "https://pathofexile.tw/trade/*",
-        "https://pathofexile.tw/trade2/*"
+        "https://pathofexile.tw/trade2/*",
+        "https://pathofexile2.com/*"
       ],
       "js": [
         "page/fetch-tap.js",
@@ -91,7 +92,8 @@
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile.com/trade2/*",
         "https://pathofexile.tw/trade/*",
-        "https://pathofexile.tw/trade2/*"
+        "https://pathofexile.tw/trade2/*",
+        "https://pathofexile2.com/*"
       ],
       "js": [
         "content/bootstrap.js"
@@ -105,7 +107,8 @@
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile.com/trade2/*",
         "https://pathofexile.tw/trade/*",
-        "https://pathofexile.tw/trade2/*"
+        "https://pathofexile.tw/trade2/*",
+        "https://pathofexile2.com/*"
       ],
       "js": [
         "shared/i18n.js",
@@ -128,7 +131,8 @@
         "https://www.pathofexile.com/trade2/*",
         "https://pathofexile.com/trade2/*",
         "https://pathofexile.tw/trade/*",
-        "https://pathofexile.tw/trade2/*"
+        "https://pathofexile.tw/trade2/*",
+        "https://pathofexile2.com/*"
       ],
       "js": [
         "shared/i18n.js",
