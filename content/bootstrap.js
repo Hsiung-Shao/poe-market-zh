@@ -76,8 +76,11 @@ const PMZ_TABLE = {
   },
 };
 
-// 判定唯一依據是 pathname。`/trade2` 必須先判,否則 `/trade` 的前綴會先命中。
+// 判定依據:PoE2 新官網(pathofexile2.com,2026-12)整個網域都是 PoE2,路徑是 `/trade/…`;
+// 舊網域看 pathname,`/trade2` 必須先判,否則 `/trade` 的前綴會先命中。
+const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname);
 function pmzGameOf(pathname) {
+  if (ON_POE2_SITE) return 'poe2';
   const p = String(pathname ?? '');
   return /^\/trade2(\/|$)/.test(p) || /^\/trade\/[^/]+\/poe2(\/|$)/.test(p) ? 'poe2' : 'poe1';
 }
@@ -353,7 +356,9 @@ async function main() {
       // 重載後資料已在,不會再走到這裡,所以不會連續重載。
       await build;
       const late = (await chrome.storage.local.get(K.translation))[K.translation];
-      if (late && !navigator.userActivation?.hasBeenActive) location.reload();
+      // (新官網的首頁等非交易頁沒有下拉,不必重載)
+      const onTrade = !ON_POE2_SITE || /^\/trade(\/|$)/.test(location.pathname);
+      if (late && onTrade && !navigator.userActivation?.hasBeenActive) location.reload();
       return;
     }
     updated = built[K.updated];

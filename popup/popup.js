@@ -3,6 +3,7 @@
 //   ?ask=lang   全新安裝選語言,選完接著問一次物價權限(background.js onInstalled)
 //   ?ask=ninja  poe.ninja 授權退路(物價查詢 / poe.ninja 雙語;Firefox 不能在背景直接跳授權對話框,bg/perms.js)
 //   ?ask=pobbin pobb.in 授權退路(pobb.in 中文化,同上)
+//   ?ask=poe2   PoE2 新官網(pathofexile2.com)授權:第一次看到玩家用 PoE2 時問一次(background.js)
 // 沒帶 ask 打開時直接請背景打開交易站設定。
 //
 // 介面語言(uiLang,2026-09-21):中文 / English。English = 交易站不翻、不載任何中文資料。字串表在 shared/i18n.js。
@@ -19,6 +20,10 @@ I18N.register({
     'pop.tagline': 'PoE 交易站、pobb.in、poe.ninja 的中文輔助工具',
     'pop.ninja': '允許存取 poe.ninja',
     'pop.pobbin': '允許存取 pobb.in',
+    'pop.poe2': '允許存取 pathofexile2.com',
+    'pop.poe2Ask': '官方把 PoE2 市集搬到新網址 pathofexile2.com。\n請按上面的按鈕允許存取,新市集才會有中文化與側邊欄;只玩 PoE1 可以直接關掉這一頁。',
+    'pop.poe2On': '已允許。開著的 PoE2 市集會自動重新整理,中文化與側邊欄就會出現',
+    'pop.poe2Off': '沒有取得 pathofexile2.com 的存取權限;之後可在側邊欄 設定 →「中文化與網站」再允許',
     'pop.openSettings': '開啟交易站設定',
     'pop.ninjaAsk': '側邊欄的「物價」分頁與 poe.ninja 雙語要讀 poe.ninja。\n要用的話請按上面的按鈕允許存取;不需要就直接關掉這一頁。',
     'pop.ninjaOn': '已允許存取 poe.ninja,回交易頁的側邊欄即可使用物價查詢',
@@ -40,6 +45,10 @@ I18N.register({
     'pop.tagline': 'Bookmarks and price check for the PoE trade site, plus Chinese for pobb.in and bilingual poe.ninja',
     'pop.ninja': 'Allow access to poe.ninja',
     'pop.pobbin': 'Allow access to pobb.in',
+    'pop.poe2': 'Allow access to pathofexile2.com',
+    'pop.poe2Ask': 'The PoE2 trade site moved to pathofexile2.com.\nClick the button above to allow access so this extension works there. If you only play PoE1, just close this page.',
+    'pop.poe2On': 'Access granted. Open PoE2 trade tabs reload automatically and the extension appears there',
+    'pop.poe2Off': 'Access to pathofexile2.com was not granted. You can allow it later in the sidebar: Settings → "Language & sites"',
     'pop.openSettings': 'Open trade site settings',
     'pop.ninjaAsk': 'The sidebar "Prices" tab and poe.ninja bilingual read from poe.ninja.\nTo use them, click the button above and allow access. Otherwise just close this page.',
     'pop.ninjaOn': 'Access to poe.ninja granted. Price check is ready in the sidebar on the trade page',
@@ -58,7 +67,7 @@ I18N.register({
   },
 });
 
-const ORIGINS = { ninja: 'https://poe.ninja/*', pobbin: 'https://pobb.in/*' };
+const ORIGINS = { ninja: 'https://poe.ninja/*', pobbin: 'https://pobb.in/*', poe2: 'https://pathofexile2.com/*' };
 
 function showStatus(msg, isError = false) {
   statusEl.textContent = msg;
@@ -117,13 +126,14 @@ function bindAsk(site, btnSel, onKey, offKey) {
   });
 }
 bindAsk('ninja', '#ninjaToggle', 'pop.ninjaOn', 'pop.ninjaOff');
+bindAsk('poe2', '#poe2Toggle', 'pop.poe2On', 'pop.poe2Off');
 bindAsk('pobbin', '#pobbinToggle', 'pop.pobbinOn', 'pop.pobbinOff');
 
 function showAsk(site) {
-  const btn = $(site === 'ninja' ? '#ninjaToggle' : '#pobbinToggle');
+  const btn = $(`#${site}Toggle`);
   btn.hidden = false;
   btn.classList.add('armed');
-  showStatus(t(site === 'ninja' ? 'pop.ninjaAsk' : 'pop.pobbinAsk'));
+  showStatus(t(`pop.${site}Ask`));
 }
 
 // 「套用中文化」要重建**使用者實際用過的每一款**,不是只有 PoE1
@@ -176,8 +186,8 @@ async function init() {
     else $('#openSettings').hidden = false;
     return;
   }
-  if (ASK === 'ninja' || ASK === 'pobbin') {
-    if (await granted(ASK)) showStatus(t(ASK === 'ninja' ? 'pop.ninjaOn' : 'pop.pobbinOn'));
+  if (ASK === 'ninja' || ASK === 'pobbin' || ASK === 'poe2') {
+    if (await granted(ASK)) showStatus(t(`pop.${ASK}On`));
     else showAsk(ASK);
     return;
   }

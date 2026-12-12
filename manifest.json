@@ -29,7 +29,8 @@
   ],
   "optional_host_permissions": [
     "https://poe.ninja/*",
-    "https://pobb.in/*"
+    "https://pobb.in/*",
+    "https://pathofexile2.com/*"
   ],
   "web_accessible_resources": [
     {
@@ -43,7 +44,8 @@
       "matches": [
         "https://www.pathofexile.com/*",
         "https://pathofexile.com/*",
-        "https://pathofexile.tw/*"
+        "https://pathofexile.tw/*",
+        "https://pathofexile2.com/*"
       ]
     }
   ],

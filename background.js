@@ -3,7 +3,7 @@
 
 import { buildTranslation, chineseDataAllowed, handleTranslationMessage, purgeChineseData } from './bg/translation.js';
 import { handleNinjaMessage } from './bg/ninja.js';
-import { handleSitesMessage, syncSiteScripts } from './bg/sites.js';
+import { handleSitesMessage, syncSiteScripts, reloadPoe2Tabs, POE2_SITE } from './bg/sites.js';
 import { handleTiersMessage } from './bg/tiers.js';
 import { handlePermissionMessage } from './bg/perms.js';
 import { openTradeSettings } from './bg/open-settings.js';
@@ -46,6 +46,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (await chineseDataAllowed()) for (const g of await gamesToBuild()) buildTranslation(g);
   syncSites();
   maybeAskForNinja();
+  if ((await gamesToBuild()).includes('poe2')) maybeAskForPoe2Site();
 });
 
 // ── pobb.in 中文化 / poe.ninja 雙語(bg/sites.js)──
@@ -62,7 +63,10 @@ chrome.runtime.onStartup?.addListener(async () => {
     if (key && Date.now() - ((await chrome.storage.local.get(key))[key] ?? 0) > 6 * 60 * 60 * 1000) buildTranslation(g);
   }
 });
-chrome.permissions.onAdded?.addListener(syncSites);
+chrome.permissions.onAdded?.addListener(async (added) => {
+  await syncSiteScripts().catch((err) => console.warn('[PTM] 網站中文化註冊失敗:', err));
+  if (added?.origins?.some((o) => POE2_SITE.origins.includes(o))) reloadPoe2Tabs();
+});
 chrome.permissions.onRemoved?.addListener(syncSites);
 
 // 切到 English:把已經下載的中文資料清掉(使用者 2026-09-21 要求)。
@@ -70,6 +74,8 @@ chrome.permissions.onRemoved?.addListener(syncSites);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.siteZh || changes.uiLang || changes.language || changes.bilingualMods) syncSites();
+  // 第一次開舊網址的 PoE2 市集:順便問一次新官網的權限
+  if (changes.gamesSeen?.newValue?.poe2) maybeAskForPoe2Site();
   if (!changes.uiLang) return;
   if (changes.uiLang.newValue === 'en' && changes.uiLang.oldValue !== 'en') {
     purgeChineseData().catch((err) => console.warn('[PTM] 清除中文資料失敗:', err));
@@ -97,6 +103,18 @@ const TRADE_START_URL = 'https://www.pathofexile.com/trade/search';
 chrome.action?.onClicked?.addListener(() => {
   openTradeSettings().catch((err) => console.warn('[PTM] 開啟交易站設定失敗:', err));
 });
+
+// PoE2 市集搬到 pathofexile2.com(2026-12),沒有授權那裡就完全沒有中文化 → 對玩 PoE2 的人主動問一次。
+// 只玩 PoE1 的人不會看到;按掉之後仍可從側邊欄 設定 →「中文化與網站」允許。
+async function maybeAskForPoe2Site() {
+  try {
+    const { poe2SiteAsked } = await chrome.storage.local.get('poe2SiteAsked');
+    if (poe2SiteAsked) return;
+    if (await chrome.permissions.contains({ origins: POE2_SITE.origins })) return;
+    await chrome.storage.local.set({ poe2SiteAsked: true });
+    await chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html?ask=poe2') });
+  } catch (_) { /* 開不起來就算了,設定裡還有入口 */ }
+}
 
 // 安裝或更新後主動問一次物價權限(只問一次,問過就不再打擾)。
 // 沒有 tabs 權限也不會壞:失敗就靜靜跳過,使用者仍可從 popup 自己開。

@@ -728,13 +728,19 @@
     return o.settingLeague || own || leagueFromHref(href) || o.lastLeague || 'Standard';
   }
 
-  function buildTradeUrl(origin, bookmark, league) {
+  // PoE2 新官網(2026-12):整站只有 PoE2,網址是 /trade/…/poe2/…,沒有 trade2
+  const POE2_SITE_RE = /^https:\/\/(www\.)?pathofexile2\.com$/;
+  function buildTradeUrl(pageOrigin, bookmark, league) {
+    const onPoe2Site = POE2_SITE_RE.test(String(pageOrigin ?? ''));
+    const isPoe2 = bookmark?.poeVersion === 'Poe2';
+    // 在新官網點 PoE1 的書籤:那裡沒有 PoE1,開回國際服
+    const origin = onPoe2Site && !isPoe2 ? 'https://www.pathofexile.com' : pageOrigin;
     const type = TYPES.has(bookmark?.type) ? bookmark.type : 'search';
     const lg = encodeURIComponent(league || 'Standard');
     // 主機版 realm 要原樣還原,否則 Xbox / Sony 的書籤會開到 PC 的市場。
     const realm = PC_REALMS.has(bookmark?.realm) ? `/${bookmark.realm}` : '';
-    const base = bookmark?.poeVersion === 'Poe2'
-      ? `${origin}/trade2/${type}/poe2/${lg}`
+    const base = isPoe2
+      ? `${origin}/${onPoe2Site ? 'trade' : 'trade2'}/${type}/poe2/${lg}`
       : `${origin}/trade/${type}${realm}/${lg}`;
     // 存查詢條件的書籤:官網吃 ?q=<url-encoded JSON>,會自己建立搜尋並換上 search id
     if (!bookmark?.searchId && bookmark?.query) {

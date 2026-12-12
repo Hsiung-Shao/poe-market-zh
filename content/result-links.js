@@ -34,7 +34,7 @@
 
   const GAME =
     globalThis.PMZ_GAME ??
-    (/^\/trade2(\/|$)/.test(location.pathname) ? { id: 'poe2' } : { id: 'poe1' });
+    (/^\/trade2(\/|$)/.test(location.pathname) || /(^|\.)pathofexile2\.com$/.test(location.hostname) ? { id: 'poe2' } : { id: 'poe1' });
   const IS_POE2 = GAME.id === 'poe2';
 
   const t = (k, v) => globalThis.PMZ_I18N?.t(k, v) ?? k;

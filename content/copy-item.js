@@ -20,7 +20,7 @@
 
   const GAME =
     globalThis.PMZ_GAME ??
-    (/^\/trade2(\/|$)/.test(location.pathname) ? { id: 'poe2' } : { id: 'poe1' });
+    (/^\/trade2(\/|$)/.test(location.pathname) || /(^|\.)pathofexile2\.com$/.test(location.hostname) ? { id: 'poe2' } : { id: 'poe1' });
   if (GAME.id !== 'poe2') return;
   // ⚠ 台服先不做(2026-09-21):台服 API 的物品 JSON 是中文,而 item-text.js 的段落標籤
   //   寫死英文(Rarity / Requires / Item Level),組出來會半中半英、PoB 也吃不下。

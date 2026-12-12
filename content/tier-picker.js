@@ -37,7 +37,8 @@
     const g = globalThis.PMZ_GAME?.id;
     if (g === 'poe2' || g === 'poe1') return g === 'poe2';
     const p = location.pathname;
-    return /^\/trade2(\/|$)/.test(p) || /^\/trade\/[^/]+\/poe2(\/|$)/.test(p);
+    return /^\/trade2(\/|$)/.test(p) || /^\/trade\/[^/]+\/poe2(\/|$)/.test(p)
+      || /(^|\.)pathofexile2\.com$/.test(location.hostname);
   })();
   const GAME = IS_POE2 ? 'poe2' : 'poe1';
   const CACHE_KEY = `dict:${IS_POE2 ? 'tierladders2.json' : 'tierladders1.json'}`;

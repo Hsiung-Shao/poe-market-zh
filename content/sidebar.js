@@ -68,8 +68,11 @@
   // 這裡是 document_end,跨檔讀 globalThis 是可靠的(壞掉的只有 document_start
   // 那一刻,見 bootstrap.js 的警語)。仍留一條自己算的備援。
   const GAME = globalThis.PMZ_GAME
-    ?? (/^\/trade2(\/|$)/.test(location.pathname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
+    ?? (/^\/trade2(\/|$)/.test(location.pathname) || /(^|\.)pathofexile2\.com$/.test(location.hostname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
   const IS_POE2 = GAME.id === 'poe2';
+  // PoE2 新官網(pathofexile2.com,2026-12)整站是單頁應用:腳本掛全站,只在交易頁顯示側邊欄
+  const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname);
+  const onTradePage = () => !ON_POE2_SITE || /^\/trade(\/|$)/.test(location.pathname);
   const POE_VER = IS_POE2 ? 'Poe2' : 'Poe1'; // 書籤/歷史的 poeVersion 欄位用的字面值
   // 站別(2026-09-21):國際服 / 台服。台服拔掉翻譯、雙語、poe.ninja 物價三項;
   // 書籤與歷史兩服共用,但聯盟名各服各自(台服是中文),所以聯盟設定分站存。
@@ -136,6 +139,7 @@
     biSize: null, // 雙語小字字級(storage bilingualFontSize;shared/bi-style.js 驗證)
     biColor: null, // pobb.in / poe.ninja 雙語小字顏色(storage bilingualColor)
     siteZh: false, // pobb.in 中文化(storage siteZh;2026-11-04 起開關只在這裡,不在 popup)
+    poe2Perm: null, // PoE2 新官網(pathofexile2.com)選用權限:null = 還沒查
     pobbPerm: null, // pobb.in 選用權限:null = 還沒查
     transStatus: null, // translation:status 的回應(翻譯資料區展開時才抓)
     settingsOpen: null, // 設定分頁目前展開哪一個摺疊區(一次一區;null = 全收)。記在 sidebarUi
@@ -394,7 +398,7 @@
   // ⚠ 只有**真的換款**才動:同一款內換聯盟/換搜尋不該把使用者手動切過去的分頁拉回來。
   function syncGameTab() {
     const now = /^\/trade2(\/|$)/.test(location.pathname)
-      || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname) ? 'Poe2' : 'Poe1';
+      || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname) || ON_POE2_SITE ? 'Poe2' : 'Poe1';
     if (state.gameTab === now) return false;
     state.gameTab = now;
     return true;
@@ -404,6 +408,7 @@
   function onUrlMaybeChanged() {
     if (location.href === lastHref) return;
     lastHref = location.href;
+    applyPageSqueeze(); // 新官網在交易頁與其他頁之間切換不會重新載入
     syncGameTab();
     rememberLeague();
     adoptSearchId(); // ?q= 換成正式編號的那一刻,把編號寫回書籤
@@ -571,6 +576,17 @@
   // ⚠ 讓開的寬度 = 面板顯示寬度 + 全高 rail 44(M.SIDEBAR_WIDTH.RAIL,與 sidebar.css 的 .pmz-open 偏移同步)。
   // 找不到 .content(官網改版或還沒渲染)就靜靜略過,不可拋 —— 側邊欄其他功能不該因此掛掉。
   function applyPageSqueeze() {
+    if (ON_POE2_SITE) {
+      // 新官網:交易頁是全寬的 main.trade__main,離開交易頁會整個換掉 → 掛在 <html> 上用 CSS 讓開(sidebar.css)
+      const root = document.documentElement;
+      const on = onTradePage();
+      root.classList.toggle('pmz-off-trade', !on);
+      const gap = on && state.open ? `${shownWidth() + M.SIDEBAR_WIDTH.RAIL}px` : '0px';
+      const left = state.settings.sidebarSide === 'left';
+      root.style.setProperty('--pmz-squeeze-left', left ? gap : '0px');
+      root.style.setProperty('--pmz-squeeze-right', left ? '0px' : gap);
+      return;
+    }
     const content = document.querySelector('.container-fluid .content');
     if (!content) return;
     if (state.open) {
@@ -3580,6 +3596,12 @@
     return state.pobbPerm;
   }
 
+  async function checkPoe2Permission() {
+    const res = await chrome.runtime.sendMessage({ t: 'perm:poe2' }).catch(() => null);
+    state.poe2Perm = res?.granted === true;
+    return state.poe2Perm;
+  }
+
   // 請求中又收到狀態變動:回來後再抓一次,不讓舊回應蓋掉新狀態
   let transLoading = false;
   let transStale = false;
@@ -3711,6 +3733,26 @@
       infoMark(langRow, tr('sb.set.uiLang.info'));
       langRow.appendChild(langSelect(true));
       box.appendChild(langRow);
+      // PoE2 新官網:不分介面語言都要有(書籤、歷史等功能英文介面也用);台服使用者用不到
+      if (!IS_TW) {
+        if (state.poe2Perm === null) checkPoe2Permission().then(() => state.tab === 'settings' && render());
+        const row = el('div', 'pmz-setting-row');
+        row.appendChild(el('span', null, tr('sb.set.poe2site')));
+        infoMark(row, tr('sb.set.poe2site.info'));
+        if (state.poe2Perm) row.appendChild(el('span', 'pmz-granted', tr('sb.set.granted')));
+        else {
+          const ask = el('button', 'pmz-act', tr('sb.set.allow'));
+          ask.type = 'button';
+          ask.addEventListener('click', async () => {
+            // ⚠ 必須是點擊後第一個非同步動作(見 bg/perms.js)
+            const res = await chrome.runtime.sendMessage({ t: 'perm:poe2-ask' }).catch(() => null);
+            if (res?.direct) state.poe2Perm = res.granted === true;
+            render();
+          });
+          row.appendChild(ask);
+        }
+        box.appendChild(row);
+      }
       if (showTrade) {
         switchRow(box, tr('sb.set.translate'), state.language === 'zh_tw', (on) => {
           const val = on ? 'zh_tw' : 'us';
@@ -4154,7 +4196,8 @@
         UI_KEY,
       ]);
     // 點工具列圖示時背景開回「上一次的交易站」(台服 / PoE2 使用者開回自己那一站;bg/open-settings.js)
-    chrome.storage.local.set({ lastTradeUrl: `${location.origin}/${IS_POE2 ? 'trade2' : 'trade'}/search` }).catch(() => {});
+    const tradeHome = ON_POE2_SITE ? 'trade/search/poe2' : `${IS_POE2 ? 'trade2' : 'trade'}/search`;
+    chrome.storage.local.set({ lastTradeUrl: `${location.origin}/${tradeHome}` }).catch(() => {});
     state.siteZh = siteZh === true;
     state.biColor = bilingualColor ?? null;
     state.biSize = bilingualFontSize ?? null;
@@ -4235,6 +4278,7 @@
 
   async function startSidebar(savedUi, openSettingsReq) {
     buildShell();
+    applyPageSqueeze(); // 新官網從首頁等非交易頁進來時,先把側邊欄收起來
     // 大量賣家的資料:fetch-tap 送來的物品 JSON(含 listing);比它晚掛上時請它把送過的再送一次
     window.addEventListener('message', onBulkItems);
     try { window.postMessage({ __pmz: 'itemsReplay' }, location.origin); } catch (_) { /* 忽略 */ }
@@ -4269,9 +4313,9 @@
       // ⚠ 不先設回 null:查詢期間開關會畫成「關」,這時點下去反而是打開。保留舊值在背景重查,
       //   有變才重畫,而且只在「中文化與網站」展開時(別區可能正在輸入匯入碼)
       if (state.open && state.tab === 'settings') {
-        const before = `${state.pobbPerm}|${state.ninjaPerm}`;
-        Promise.all([checkPobbPermission(), checkNinjaPermission()]).then(() => {
-          if (`${state.pobbPerm}|${state.ninjaPerm}` !== before && state.tab === 'settings') render();
+        const before = `${state.pobbPerm}|${state.ninjaPerm}|${state.poe2Perm}`;
+        Promise.all([checkPobbPermission(), checkNinjaPermission(), checkPoe2Permission()]).then(() => {
+          if (`${state.pobbPerm}|${state.ninjaPerm}|${state.poe2Perm}` !== before && state.tab === 'settings') render();
         }).catch(() => {});
       }
     });

@@ -195,6 +195,10 @@
     // ── 即時搜尋 ──
     'Live Search': '即時搜尋',
     'Activate Live Search': '啟動即時搜尋',
+    // PoE2 新官網(2026-12)的新字
+    'Search Items...': '搜尋物品…',
+    'About': '關於',
+    'Add Stat Group': '新增詞綴群組',
     'Deactivate Live Search': '停止即時搜尋',
     'Manage Live Searches': '管理即時搜尋',
 
@@ -244,8 +248,12 @@
   let mode = 'zh';
   let merged = dict;
   let extraRaw = null;
+  // PoE2 新官網(pathofexile2.com)整站是一個單頁應用,腳本掛全站;只在交易頁換字,其他頁不動
+  const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname ?? '');
+  const onTradePage = () => !ON_POE2_SITE || /^\/trade(\/|$)/.test(location.pathname);
   const isPoe2Page = /^\/trade2(\/|$)/.test(location.pathname)
-    || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname);
+    || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname)
+    || ON_POE2_SITE;
   const EXTRA_KEY = isPoe2Page ? 'ptm-ui-extra2' : 'ptm-ui-extra';
   try {
     mode = localStorage.getItem('ptm-ui-mode') || 'zh';
@@ -333,7 +341,7 @@
       if (zh != null && !skipped(el)) el.setAttribute('placeholder', zh);
     }
     function apply(root) {
-      if (!root) return;
+      if (!root || !onTradePage()) return;
       if (root.nodeType === 3) { fixText(root); return; }
       if (root.nodeType !== 1) return;
       if (root.hasAttribute?.('placeholder')) fixPlaceholder(root);

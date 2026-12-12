@@ -920,7 +920,7 @@ body.pmz-hl-pseudo .item-mod--pseudo .lc.s { color: #ffe8b8; }
 
    官方樣式(web.poecdn.com/dist/css/trade.*.css,公開):`.lc` 是 inline-block、
    `.newItemPopup .lc.l {position:absolute; left:0}`、`.lc.r {position:absolute; right:0}`、
-   `.lc .d {display:none}`(滑過該列才顯示,帶黑底)。精簡模式(#trade .results.compact):
+   `.lc .d {display:none}`(滑過該列才顯示,帶黑底)。精簡模式(:is(#trade, .trade__main) .results.compact):
    `.item-mod {position:relative}`、`.lc.l {right:8px; anchor-name:--first; z-index:1}`、
    `.lc.r {right:anchor(--first left)}`(右欄跟著階級欄)。
 
@@ -976,36 +976,36 @@ html.pmz-hide-mod-btns.pmz-hide-tier-badges .pmz-mod-tail { display: none; }
 }
 /* 一般模式:右欄群組名挪到尾巴左邊(!important:官方各種卡片的選擇器權重不一,最高到 0,6,0) */
 :is(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
-    html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(#trade .results.compact .item-mod) > .lc.r {
+    html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(:is(#trade, .trade__main) .results.compact .item-mod) > .lc.r {
   right: calc(var(--pmz-tw) + 4px) !important;
 }
 /* 一般模式:長詞綴往左讓開尾巴(見上方 ③)。--pmz-tr = 文字右緣不得超過的、離內容區右緣的距離 */
 :where(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
-       html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(#trade .results.compact .item-mod) {
+       html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(:is(#trade, .trade__main) .results.compact .item-mod) {
   container-type: inline-size;
   --pmz-tr: calc(var(--pmz-tw) + 6px);       /* 尾巴 4px 邊距 + 2px;.lc 本身左右各 6px 內距再補足間距 */
 }
 :where(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
-       html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(#trade .results.compact .item-mod) > .lc.s {
+       html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)):not(:is(#trade, .trade__main) .results.compact .item-mod) > .lc.s {
   max-width: calc(100cqw - var(--pmz-tr) - 34px);              /* 34px ≈ 左欄 P10 的寬:挪到底也不壓到它 */
   translate: min(0px, calc(50cqw - 50% - var(--pmz-tr))) 0;
 }
 /* 精簡模式:階級欄(右欄靠 anchor 跟著)挪到尾巴左邊;文字靠左,只限寬 */
-#trade .results.compact :is(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
+:is(#trade, .trade__main) .results.compact :is(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
     html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)) > .lc.l {
   right: calc(var(--pmz-tw) + 10px) !important;
 }
-:where(#trade .results.compact) :where(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
+:where(:is(#trade, .trade__main) .results.compact) :where(html:not(.pmz-hide-tier-badges) .item-mod:has(> .pmz-mod-tail > .pmz-tier-badge),
        html:not(.pmz-hide-mod-btns) .item-mod:has(> .pmz-mod-tail > .pmz-mod-btns)) > .lc.s {
   max-width: calc(100% - var(--pmz-tw) - 44px);                /* 尾巴 + 間距 + 挪過的 P10 欄 */
 }
 /* 窄視窗(2026-12 使用者回報):官網新版 .item-popup 有 min-width:400px,內容區被側欄擠窄時物品卡
    溢出中欄、尾巴(徽章 ＋ −)壓到右邊價格 / 賣家欄。結果列裡讓卡片跟著中欄縮,詞綴照 ③ 換行;
    標題列(官方 min-width:max-content)改成單行省略。 */
-#trade .resultset .row > .middle { min-width: 0; }
-#trade .resultset .row > .middle .item-popup { min-width: 0 !important; max-width: 100%; }
-#trade .resultset .row > .middle .item-popup__header { min-width: 0; }
-#trade .resultset .row > .middle .item-popup__header-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#trade, .trade__main) .resultset .row > .middle { min-width: 0; }
+:is(#trade, .trade__main) .resultset .row > .middle .item-popup { min-width: 0 !important; max-width: 100%; }
+:is(#trade, .trade__main) .resultset .row > .middle .item-popup__header { min-width: 0; }
+:is(#trade, .trade__main) .resultset .row > .middle .item-popup__header-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 窄卡片滑過時,官方右欄群組名(黑底「格擋的」「顯著的 (≥50)」)會整塊蓋在詞綴文字上 →
    卡片窄時改掛在該條詞綴下方(左欄 [2—3] 也一樣),滑過的那條詞綴本身不被遮住 */
 @container (max-width: 460px) {
@@ -1516,3 +1516,12 @@ html.pmz-result-links-on .resultset .row.pmz-tour-links-row .pmz-wiki-links { di
   background: #1a1612; border: 1px solid #5a4a2e; border-bottom-width: 2px; border-radius: 4px;
 }
 .pmz-key-plus, .pmz-key-or { color: #7a6f5a; font-size: 11px; }
+
+/* ── PoE2 新官網(pathofexile2.com,2026-12)──
+   整站是單頁應用:離開交易頁時側邊欄整個收起來;交易頁的 main 全寬,面板開著就往旁邊讓。
+   寬度由 content/sidebar.js applyPageSqueeze 寫進變數。 */
+html.pmz-off-trade :is(.pmz-rail, .pmz-panel) { display: none !important; }
+main.trade__main {
+  margin-left: var(--pmz-squeeze-left, 0px);
+  margin-right: var(--pmz-squeeze-right, 0px);
+}

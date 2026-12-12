@@ -23,6 +23,7 @@
     // 物品卡的等級與需求行,實機是拆開的節點:<span>Item Level</span>: <span>84</span>、Requires <span>Level</span> 67
     'Item Level': '物品等級',
     Requires: '需求',
+    'Requires:': '需求:',
     Level: '等級',
   };
   // 物品卡的屬性名稱(2026-11-24):實機同樣是拆開的節點 <span>Area Level</span>: <span>83</span>。
@@ -40,8 +41,37 @@
   Object.assign(POE1_PROPS, { 'Limited to': '僅限', Radius: '範圍', '1 Historic': '1 威宏史觀', '1 Survival': '1 存活' });
   // 大小值是一般英文單字,只在「範圍」那一行裡換
   const RADIUS = { Small: '小', Medium: '中', Large: '大', 'Very Large': '非常大', Massive: '巨大', Variable: '可變的' };
-  const IS_POE1 = !/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '');
+  const IS_POE1 = !/^\/trade2(\/|$)/.test(globalThis.location?.pathname ?? '')
+    && !/(^|\.)pathofexile2\.com$/.test(globalThis.location?.hostname ?? '');
   if (IS_POE1) Object.assign(EXACT, POE1_PROPS);
+  // PoE2(2026-12-12):譯名優先取台服 trade2 篩選面板,沒有的取遊戲檔 1.0.0.2 clientstrings ItemDisplay*。
+  // 裝備類別取台服「道具分類」選單;卡片上的寫法是 Two Hand Mace(選單是 Two-Handed Mace)。
+  // DPS 兩條用遊戲檔的「…傷害輸出」:台服寫「物理傷害」,跟同一張卡上的「物理傷害: 10-20」分不出來。
+  const POE2_PROPS = {
+    'Physical Damage': '物理傷害', 'Elemental Damage': '元素傷害', 'Fire Damage': '火焰傷害', 'Cold Damage': '冰冷傷害',
+    'Lightning Damage': '閃電傷害', 'Chaos Damage': '混沌傷害', 'Critical Hit Chance': '暴擊率', 'Attacks per Second': '每秒攻擊次數',
+    'Reload Time': '裝填時間', 'Block chance': '格擋機率', 'Block Chance': '格擋機率', Armour: '護甲', 'Evasion Rating': '閃避值', Evasion: '閃避值',
+    'Energy Shield': '能量護盾', 'Runic Ward': '符文保護', Ward: '符文保護', Spirit: '精魂', Quality: '品質', 'Stack Size': '堆疊數量',
+    'Weapon Range': '武器範圍', Radius: '範圍', 'Limited to': '僅限', 'Charm Slots': '護符欄位', 'Base Percentile': '基底百分位',
+    DPS: '每秒傷害', 'Physical DPS': '物理傷害輸出', 'Elemental DPS': '元素傷害輸出',
+    'Waystone Tier': '換界石階級', 'Item Rarity': '物品稀有度', 'Pack Size': '怪群大小', 'Monster Effectiveness': '怪物效用',
+    'Monster Rarity': '怪物稀有度', 'Waystone Drop Chance': '換界石掉落機率', 'Area Level': '區域等級',
+    'Cast Time': '施放時間', 'Cooldown Time': '冷卻時間', Cost: '消耗', Reservation: '保留', 'Grants Skill': '賦予技能',
+    Str: '力量', Dex: '敏捷', Int: '智慧', Strength: '力量', Dexterity: '敏捷', Intelligence: '智慧',
+    'Fee:': '手續費:', 'Travel to Hideout': '前往藏身處',
+  };
+  // 單字的類別名(Bow、Ring…)只在物品卡的屬性行裡換,不碰頁面其他地方
+  const POE2_CLASSES = {
+    Claw: '爪', Dagger: '匕首', Wand: '法杖', Sceptre: '權杖', Staff: '長杖', Quarterstaff: '細杖', Bow: '弓', Crossbow: '十字弓',
+    Spear: '長鋒', Flail: '鏈錘', Talisman: '魔符', Trap: '陷阱', 'Fishing Rod': '釣竿',
+    'One Hand Sword': '單手劍', 'One Hand Axe': '單手斧', 'One Hand Mace': '單手錘',
+    'Two Hand Sword': '雙手劍', 'Two Hand Axe': '雙手斧', 'Two Hand Mace': '雙手錘',
+    Helmet: '頭盔', 'Body Armour': '胸甲', Gloves: '手套', Boots: '鞋子', Quiver: '箭袋', Shield: '盾', Buckler: '輕盾', Focus: '法器',
+    Amulet: '項鍊', Belt: '腰帶', Ring: '戒指', Jewel: '珠寶', Charm: '護符', 'Life Flask': '生命藥劑', 'Mana Flask': '魔力藥劑',
+    'Skill Gem': '技能寶石', 'Support Gem': '輔助寶石', 'Meta Gem': '主要寶石', Waystone: '換界石', 'Map Fragment': '地圖碎片',
+    Tablet: '碑牌', Omen: '預兆', Rune: '符文', 'Soul Core': '靈魂核心', Idol: '魔偶', Relic: '聖物', Breachstone: '裂痕石',
+  };
+  if (!IS_POE1) Object.assign(EXACT, POE2_PROPS);
   const UNITS = { second: '秒', minute: '分鐘', hour: '小時', day: '天', week: '週', month: '個月', year: '年' };
   const PHRASES = { yesterday: '昨天', 'last week': '上週', 'last month': '上個月', 'last year': '去年', 'just now': '剛剛' };
   const PATTERNS = [
@@ -92,11 +122,35 @@
     node.nodeValue = raw.slice(0, at) + zh + raw.slice(at + text.length);
   }
 
+  // PoE2 的屬性名常被關鍵字標籤切成兩段:<span><span class="keyword">Critical Hit</span> Chance</span>,
+  // 逐個文字節點比對不到。整段對得上才換:譯文寫進第一個文字節點、其餘清空(不增刪 Vue 管的節點)。
+  const LABEL = '.item-property .keyword, .itemPopupAdditional .keyword, .item-property .lc > span';
+  function fixLabel(el) {
+    for (const host of [el.parentElement, el]) {
+      const text = host?.textContent.replace(/\s+/g, ' ').trim();
+      const zh = Object.hasOwn(EXACT, text) ? EXACT[text] : Object.hasOwn(POE2_CLASSES, text) ? POE2_CLASSES[text] : null;
+      if (zh == null || host.closest('.item-mod, .ptm-orig, [class*="pmz-"]:not(body):not(html)')) continue;
+      const nodes = [];
+      const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+      nodes.forEach((n, i) => { n.nodeValue = i ? '' : zh; });
+      return;
+    }
+  }
+
+  // PoE2 新官網是整站單頁應用,腳本掛在整個網域:首頁、商店等非交易頁一個字都不動
+  const onTradePage = () => !/(^|\.)pathofexile2\.com$/.test(globalThis.location?.hostname ?? '')
+    || /^\/trade(\/|$)/.test(globalThis.location?.pathname ?? '');
+
   function applyTo(root) {
-    if (!root || !zhMode()) return;
+    if (!root || !zhMode() || !onTradePage()) return;
     if (root.nodeType === 3) {
       fixNode(root);
       return;
+    }
+    if (!IS_POE1) {
+      if (root.matches?.(LABEL)) fixLabel(root);
+      for (const el of root.querySelectorAll?.(LABEL) ?? []) fixLabel(el);
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) fixNode(n);
@@ -126,5 +180,16 @@
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
     applyTo(document.body);
   }
-  if (zhMode() && document.body) watch();
+  let watching = false;
+  const start = () => {
+    if (watching || !zhMode() || !document.body) return;
+    watching = true;
+    watch();
+  };
+  start();
+  // 這個網域第一次開(或剛從 English 切回中文)時,語言旗標由 content/bootstrap.js 晚一步才寫好:
+  // 等它送 tradeData 再啟動,否則第一頁的結果列標籤整頁維持英文(2026-12-12,tools/e2e-poe2-site.mjs C2)
+  globalThis.addEventListener?.('message', (e) => {
+    if (e.source === globalThis.window && e.data?.__pmz === 'tradeData') start();
+  });
 })();

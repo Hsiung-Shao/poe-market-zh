@@ -34,7 +34,7 @@
 
   const GAME =
     globalThis.PMZ_GAME ??
-    (/^\/trade2(\/|$)/.test(location.pathname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
+    (/^\/trade2(\/|$)/.test(location.pathname) || /(^|\.)pathofexile2\.com$/.test(location.hostname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
   // 詞綴群組名字典兩款都有(PoE1 ggpk.json / PoE2 ggpk2.json 的 modNames,2026-09-08 起
   // PoE2 也產出)。拿到空表 → 群組名照原樣顯示英文,按鈕不受影響照畫。
   const K = GAME.id === 'poe2' ? 'modNames2' : 'modNames';

@@ -22,7 +22,7 @@
   // 仍留一條自己算的備援 —— 萬一 bootstrap 因故沒跑起來,這裡不該跟著整支死掉。
   const GAME =
     globalThis.PMZ_GAME ??
-    (/^\/trade2(\/|$)/.test(location.pathname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
+    (/^\/trade2(\/|$)/.test(location.pathname) || /(^|\.)pathofexile2\.com$/.test(location.hostname) ? { id: 'poe2', label: 'PoE2' } : { id: 'poe1', label: 'PoE1' });
   if (!globalThis.PMZ_GAME) {
     console.warn('[PTM] bootstrap 沒有掛上 PMZ_GAME,結果列改用自算的遊戲別:', GAME.id);
   }
@@ -95,6 +95,9 @@
     // PoE1 改版後同樣有這個修飾字;PoE1 沒有獨立的傳奇名表(uniqueMap 是空的),
     // 查不到會退回 itemMap,行為與改版前相同。
     uniqueCard: '.item-popup--unique',
+    // 價格的通貨名(`1x Orb of Alchemy`)與 PoE2 的賦予技能行(`Grants Skill: Level 2 Bone Blast`,不是 .item-mod)
+    priceName: '.price .currency-text',
+    skillLine: '.item-popup__content > [data-field^="stat.skill."]',
     // 阿茲瓦特史記的房間行(見 translateRoomLine);其他物品的附加屬性行也會命中,查不到就不動
     roomLine: IS_POE2 ? null : '.item-popup__property--additional > .lc',
   };
@@ -752,6 +755,19 @@
     return el.parentElement?.querySelector(SELECTORS.itemName) === el;
   }
 
+  // 整個文字節點剛好是物品 / 技能名才換;換過的是中文,再跑一次不會命中
+  function translateNamesIn(el, re) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const m = re.exec(n.nodeValue);
+      const zh = m && state.itemMap?.[m[2]];
+      if (!zh) continue;
+      const suffix = ` (${m[2]})`;
+      n.nodeValue = (m[1] ? `等級 ${m[1]} ` : '') + (zh.endsWith(suffix) ? zh.slice(0, -suffix.length) : zh);
+      el.title ||= m[0].trim();
+    }
+  }
+
   function translateNameElement(el) {
     if (el.dataset.ptmDone) {
       if (!redrawn(el)) return;
@@ -901,6 +917,8 @@
     }
     if (state.itemMap) {
       within(SELECTORS.itemName).forEach(translateNameElement);
+      within(SELECTORS.priceName).forEach((el) => translateNamesIn(el, /^\s*()(\S.*?)\s*$/));
+      within(SELECTORS.skillLine).forEach((el) => translateNamesIn(el, /^\s*Level (\d+) (\S.*?)\s*$/));
     }
     // 史記房間清單:名稱表寫在程式裡,不依賴任何字典;PoE2 沒有這種卡
     if (SELECTORS.roomLine) within(SELECTORS.roomLine).forEach(translateRoomLine);

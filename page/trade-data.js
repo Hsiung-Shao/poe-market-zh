@@ -33,6 +33,8 @@
   // `/api/trade/data/stats`、`/api/trade2/data/filters` —— basePath 只有這兩種,
   // realm 不進 API 路徑(官網的 apiUrl 是 `/api${basePath}/${path}`)。
   const DATA_RE = /^\/api\/(trade2?)\/data\/(items|stats|static|filters)$/;
+  // PoE2 新官網(pathofexile2.com,2026-12)的 API 是 `/api/trade/…`,沒有 2 → 那個網域一律算 PoE2
+  const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname ?? '');
   const UI_MODE_KEY = 'ptm-ui-mode';
 
   const origFetch = window.fetch;
@@ -137,14 +139,15 @@
       }
       if (mode !== 'zh') return origFetch.apply(this, args);
 
-      const body = localizedBody(m[1], m[2], v);
+      const base = ON_POE2_SITE ? 'trade2' : m[1];
+      const body = localizedBody(base, m[2], v);
       if (!body) {
         // 背景還沒建好(等過了仍沒有)或資料壞掉:放行英文,下次重新整理就會是中文
-        dbg(`[PTM] ${m[1]}/${m[2]}:沒有可用的中文資料,本次維持官方原文`);
+        dbg(`[PTM] ${base}/${m[2]}:沒有可用的中文資料,本次維持官方原文`);
         return origFetch.apply(this, args);
       }
 
-      dbg(`[PTM] ${m[1]}/${m[2]}:已改用中文化資料(${Math.round(body.length / 1024)} KB)`);
+      dbg(`[PTM] ${base}/${m[2]}:已改用中文化資料(${Math.round(body.length / 1024)} KB)`);
       return new Response(body, {
         status: 200,
         statusText: 'OK',

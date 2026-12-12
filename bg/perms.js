@@ -11,10 +11,11 @@
 const SITES = {
   ninja: 'https://poe.ninja/*',
   pobbin: 'https://pobb.in/*',
+  poe2: 'https://pathofexile2.com/*',
 };
 
 export function handlePermissionMessage(msg) {
-  const m = /^perm:(ninja|pobbin)(?:-(ask|remove))?$/.exec(msg?.t ?? '');
+  const m = /^perm:(ninja|pobbin|poe2)(?:-(ask|remove))?$/.exec(msg?.t ?? '');
   if (!m) return null;
   const [, site, action] = m;
   const origins = [SITES[site]];

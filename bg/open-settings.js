@@ -11,8 +11,9 @@ export const TRADE_URL_PATTERNS = [
   'https://pathofexile.com/trade2/*',
   'https://pathofexile.tw/trade/*',
   'https://pathofexile.tw/trade2/*',
+  'https://pathofexile2.com/trade/*',
 ];
-const TRADE_RE = /^https:\/\/(www\.)?pathofexile\.(com|tw)\/trade2?\//;
+const TRADE_RE = /^https:\/\/((www\.)?pathofexile\.(com|tw)\/trade2?|pathofexile2\.com\/trade)\//;
 const DEFAULT_URL = 'https://www.pathofexile.com/trade/search';
 
 // windowId = 目前聚焦的視窗:別的視窗剛好作用中的交易站分頁不優先(否則會把使用者拉到另一個視窗)
