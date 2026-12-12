@@ -243,20 +243,40 @@
 
   let mode = 'zh';
   let merged = dict;
+  let extraRaw = null;
+  const isPoe2Page = /^\/trade2(\/|$)/.test(location.pathname)
+    || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname);
+  const EXTRA_KEY = isPoe2Page ? 'ptm-ui-extra2' : 'ptm-ui-extra';
   try {
     mode = localStorage.getItem('ptm-ui-mode') || 'zh';
     // ⚠ **本檔不得依賴其他 content script 先跑過**(見 content/bootstrap.js 的警語):
     //   isolated world 的 document_start 讀不到別的檔設的 globalThis。這裡只需要
     //   「哪一款遊戲 + 該用哪個鍵」,所以自己判就好。
-    const isPoe2 = /^\/trade2(\/|$)/.test(location.pathname)
-      || /^\/trade\/[^/]+\/poe2(\/|$)/.test(location.pathname);
-    const base = isPoe2 ? { ...dict, ...poe2Overrides } : dict;
+    const base = isPoe2Page ? { ...dict, ...poe2Overrides } : dict;
     // 主字典(background 建置時整合的內建繁中字典,
     // 由 bootstrap.js 同步到 localStorage);實站驗證過的主字典優先,
     // 上方自寫字典僅填其缺口
-    const extra = JSON.parse(localStorage.getItem(isPoe2 ? 'ptm-ui-extra2' : 'ptm-ui-extra') ?? '{}');
+    extraRaw = localStorage.getItem(EXTRA_KEY);
+    const extra = JSON.parse(extraRaw ?? '{}');
     merged = { ...base, ...extra };
   } catch (_) { /* localStorage 不可用或字典資料損毀時,退回自寫字典 */ }
+
+  // 上面讀的是「上一次開頁」留下的開關與字典。剛從 English 切回中文、或第一次開這一款時,
+  // content/bootstrap.js 晚一步才寫好 → 等它說 ready 再補上,不必重新整理(2026-12-12)。
+  globalThis.addEventListener?.('message', (e) => {
+    if (e.source !== globalThis.window || e.data?.__pmz !== 'tradeData' || e.data.state !== 'ready') return;
+    try {
+      const raw = localStorage.getItem(EXTRA_KEY);
+      if (raw !== extraRaw) {
+        extraRaw = raw;
+        Object.assign(merged, JSON.parse(raw ?? '{}')); // 就地補:畫面層與 `__` 拿的是同一個物件
+      } else if (mode !== 'en') return;
+    } catch (_) { /* 字典壞掉就用手上這份 */ }
+    if (mode === 'en') {
+      mode = 'zh';
+      startDomLayer(merged);
+    } else if (document.body) globalThis.__pmzUiDom?.apply(document.body);
+  });
 
   // English:不提供任何字典(官網 translate() 查不到就用原文);別人放的 `__` 也不動
   if (mode === 'en') return;

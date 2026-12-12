@@ -122,8 +122,9 @@ const SEEN_REFRESH_MS = 24 * 60 * 60 * 1000;
 // 兩份中文化快取加起來就 4.4 MB。空間不夠時先清掉沒在用的那一款讓路:
 // 下次開那一款時 main() 會重寫(見下面 lscacheDataPresent);空間只夠放一款的使用者,
 // 每次換款都要多搬一次 translation、重寫好幾 MB —— 這是已知代價。
-// ⚠ 官網自 3.29.3b 起每次都重新 fetch、不再讀 lscache:被清掉的那一款在重寫完成前讀到的是
-//   官方英文,重寫若晚於官網的 fetch,那一次仍是英文,重新整理後才是中文。
+// ⚠ 2026-12-12 實測兩款合計 5,241,878 字元、上限 5,242,880:**兩款都玩的人每次換款都會清到**。
+//   以前換過去的那一頁會因為重寫晚於官網的 fetch 而整批英文;現在 page/trade-data.js 會等這裡
+//   的 tellPage() 才回答官網,清掉只剩「多搬一次資料」的代價,不再影響翻譯。
 // ⚠ 那一款的簽章鍵刻意不在這裡清:開那一款時 main() 會發現「簽章相符但資料鍵全無」而自動重寫,
 //   連已經孤立的舊狀態也一併補好;只清簽章救不了既有的孤立狀態。
 const OTHER_LSCACHE_KEYS = Object.values(
@@ -189,14 +190,38 @@ function usedLocalStorageKB() {
   }
 }
 
-// 回傳寫不進去的種類清單(空陣列 = 全部成功)
+// 第一次開某一款時最多等背景建置這麼久(建置要抓兩服各四個端點);超過就先放行英文。
+// 要比 page/trade-data.js 的 BUILD_WAIT_MS 短,否則那邊先逾時,這裡送什麼都沒人收。
+const FIRST_BUILD_WAIT_MS = 8000;
+
+// 告訴 MAIN world 的 page/trade-data.js 與 page/ui-strings.js 這一頁用什麼資料(狀態說明見 trade-data.js)。
+// ⚠ main() 的每一條出口都要送一次,漏掉的那條會讓官網多等到逾時(國際服;台服沒掛那兩支,不必送)。
+function tellPage(state, data) {
+  try {
+    const base = PMZ_GAME.id === 'poe2' ? 'trade2' : 'trade';
+    window.postMessage({ __pmz: 'tradeData', state, base, data }, location.origin);
+  } catch (err) {
+    console.warn('[PTM] 通知頁面失敗:', err);
+  }
+}
+
+function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((r) => { timer = setTimeout(r, ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+// 回傳寫不進去的那幾份 { 種類: JSON 字串 }(空物件 = 全部成功);呼叫端把它直接送給頁面用
 function writeLscache(translation) {
-  const failed = [];
+  const failed = {};
   for (const [kind, key] of Object.entries(LSCACHE_KEYS)) {
     const data = translation?.[kind]?.result;
     if (!data) continue;
-    if (!setLscacheItem(key, JSON.stringify(data))) {
-      failed.push(kind);
+    const payload = JSON.stringify(data);
+    if (!setLscacheItem(key, payload)) {
+      failed[kind] = payload;
       continue;
     }
     const entries = data.reduce((n, g) => n + (g.entries?.length ?? g.filters?.length ?? 0), 0);
@@ -267,8 +292,8 @@ async function main() {
     ? stored.uiLang
     : stored.language !== undefined ? 'zh' : undefined;
   const language = ui === 'zh' ? stored.language : 'us';
-  const updated = stored[K.updated];
-  const uiExtra = stored[K.uiExtra];
+  let updated = stored[K.updated];
+  const syncUiExtra = (v) => { if (v) setPageItem(UI_EXTRA_KEY, JSON.stringify(v)); };
 
   // 清掉舊版遺留的孤兒鍵(見 LEGACY_PAGE_KEYS 的說明:是在搶 5 MB 額度)
   for (const k of LEGACY_PAGE_KEYS) localStorage.removeItem(k);
@@ -278,7 +303,7 @@ async function main() {
   const mode = language === 'zh_tw' ? 'zh' : 'en';
   if (localStorage.getItem(UI_MODE_KEY) !== mode) setPageItem(UI_MODE_KEY, mode);
   if (mode === 'en') localStorage.removeItem(UI_EXTRA_KEY);
-  else if (uiExtra) setPageItem(UI_EXTRA_KEY, JSON.stringify(uiExtra));
+  else syncUiExtra(stored[K.uiExtra]);
 
   if (language !== 'zh_tw') {
     // 切回英文:清掉覆寫,讓官網重抓原文資料
@@ -287,10 +312,11 @@ async function main() {
       localStorage.removeItem(LSCACHE_SIG);
       localStorage.removeItem(LOCAL_UPDATED);
     }
+    tellPage('en');
     return;
   }
 
-  const sig = lscacheSignature(updated, []);
+  let sig = lscacheSignature(updated, []);
   const localSig = localStorage.getItem(LSCACHE_SIG);
   // 簽章相符且資料鍵還在,才算本頁的 lscache 是最新的(見 lscacheDataPresent)
   const upToDate = sig === localSig && lscacheDataPresent();
@@ -308,24 +334,38 @@ async function main() {
   //   → sig 必不相符 → 照樣會去拿 translation,拿到 undefined 就走下面的建置分支,
   //   與改動前完全一樣。不要把這裡改成「有 updated 就跳過」。
   const needTranslation = !updated || !upToDate;
-  const translation = needTranslation
+  let translation = needTranslation
     ? (await chrome.storage.local.get(K.translation))[K.translation]
     : null;
 
   if (!translation && needTranslation) {
-    // 這一款尚未建置(全新安裝,或第一次開這款的交易站):觸發背景建置,
-    // 完成後下次載入生效 —— 與首次安裝完全相同的體驗
-    chrome.runtime.sendMessage({ t: 'translation:build', game: PMZ_GAME.id }).catch(() => {});
-    dbg(`[PTM/${PMZ_TAG}] 翻譯資料建置中,完成後重新整理頁面即生效`);
-    return;
+    // 這一款尚未建置(全新安裝,或第一次開這款的交易站):觸發背景建置,並讓官網等它一下。
+    // 等得到 → 這一頁就是中文;逾時 → 先放行英文,結果列在建好後自己補翻(content/results.js),
+    // 下拉選單要下次載入才生效。
+    tellPage('building');
+    await withTimeout(
+      chrome.runtime.sendMessage({ t: 'translation:build', game: PMZ_GAME.id }).catch(() => {}),
+      FIRST_BUILD_WAIT_MS
+    );
+    const built = await chrome.storage.local.get([K.translation, K.updated, K.uiExtra]);
+    translation = built[K.translation];
+    if (!translation) {
+      tellPage('none');
+      dbg(`[PTM/${PMZ_TAG}] 翻譯資料建置中,完成後重新整理頁面即生效`);
+      return;
+    }
+    updated = built[K.updated];
+    sig = lscacheSignature(updated, []);
+    syncUiExtra(built[K.uiExtra]);
   }
 
   if (!upToDate) {
-    const failed = writeLscache(translation);
+    const pending = writeLscache(translation);
+    tellPage('ready', pending);
+    const failed = Object.keys(pending);
     if (failed.length) {
-      // ⚠ 寫不進去 = 那幾類的下拉會維持英文,而且以前**完全無聲**(只有一行
-      //   console.warn,沒有人會看到)。簽章刻意不寫,下次開頁會再試一次;
-      //   同時把狀態送進 storage,讓 popup 講得出「為什麼還是英文」。
+      // 寫不進去的那幾份已經直接送給頁面,這一頁照樣是中文。簽章刻意不寫,下次開頁再試一次;
+      // 狀態仍送進 storage 供 popup 診斷(其他擴充把空間塞滿,每次開頁都要多搬一次資料)。
       localStorage.removeItem(LSCACHE_SIG);
       const usedKB = usedLocalStorageKB();
       console.warn(
@@ -339,7 +379,7 @@ async function main() {
       chrome.storage.local.remove(K.lscacheError).catch(() => {});
       dbg(`[PTM/${PMZ_TAG}] 已更新中文化資料`);
     }
-  }
+  } else tellPage('ready');
 
   // 快照逾時 → 觸發背景重建(SW 端有防抖,多分頁同開不會重複抓)
   if (updated && Date.now() - updated > STALE_MS) {
@@ -348,4 +388,7 @@ async function main() {
   }
 }
 
-main().catch((err) => console.warn('[PTM] bootstrap 失敗:', err));
+main().catch((err) => {
+  console.warn('[PTM] bootstrap 失敗:', err);
+  tellPage('none');
+});

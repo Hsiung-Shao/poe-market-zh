@@ -630,7 +630,7 @@
         el.title = text; // 英文原文 hover 可查
       }
     }
-    mod.dataset.ptmDone = '1';
+    mod.dataset.ptmDone = zh ? '1' : '0'; // '0' = 查無,新資料到了要再試(見 onTablesUpdated)
   }
 
   // ── PoE2 天賦說明區(2026-09-24 使用者回報:「妄想症」鑽石底下整塊英文)──
@@ -763,7 +763,7 @@
       el.title = text;
     }
     seal(hostTexts(el));
-    el.dataset.ptmDone = '1';
+    el.dataset.ptmDone = zh ? '1' : '0';
   }
 
   // 天賦卡翻譯:標題查 clusterJewel → passivesNotable;
@@ -848,6 +848,26 @@
     SELECTORS.notable
       ? loadTable('passives', 'passives', (v) => { state.passives = v; })
       : Promise.resolve();
+
+  // 背景建好新資料(第一次建置完成、逾時重建)→ 換上新表,把剛才查無的再翻一次,不必重新整理。
+  // 以前表只在開頁時讀一次:第一次開站時讀到空的就整頁不翻,開著的分頁也拿不到新賽季的詞綴。
+  // 已經翻好的不動(避免畫面閃一次);大表還沒用到的分頁不收,等真的要用時 loadTable 自己去拿。
+  function onTablesUpdated(changes) {
+    let touched = false;
+    for (const name of ['itemMap', 'uniqueMap', 'statIdMap', 'statMap', 'passiveMap']) {
+      const v = changes[K[name]]?.newValue;
+      if (!v) continue;
+      const small = name === 'itemMap' || name === 'uniqueMap';
+      if (!small && !loading[name]) continue;
+      state[name] = v;
+      // 舊的讀取若還在路上,讓它完成後再以新值為準
+      if (!small) loading[name] = loading[name].then(() => { state[name] = v; });
+      touched = true;
+    }
+    if (!touched || !container) return;
+    container.querySelectorAll('[data-ptm-done="0"]').forEach((el) => { delete el.dataset.ptmDone; });
+    run(container);
+  }
 
   // 搜尋結果從送出到回來要好幾秒(2026-08-30 活站實測第一筆 7.8 s),閒置時
   // 預載綽綽有餘;真的比預載更早到,processContainer 會 await 一次。
@@ -1026,7 +1046,6 @@
     const got = await chrome.storage.local.get([
       K.itemMap, // 0.24 MB,物品名一進頁面就可能要用
       K.uniqueMap,
-      K.updated, // 只用來判斷「這一款到底建置過沒有」
       'bilingualMods',
       'bilingualFontSize',
     ]);
@@ -1035,10 +1054,11 @@
     state.bilingualMods = got.bilingualMods === true;
     applyOrigSize(got.bilingualFontSize);
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && changes.bilingualFontSize) applyOrigSize(changes.bilingualFontSize.newValue);
+      if (area !== 'local') return;
+      if (changes.bilingualFontSize) applyOrigSize(changes.bilingualFontSize.newValue);
+      onTablesUpdated(changes);
     });
-    // 無資料就不掛 observer(建置過就會有 updated,詞綴表稍後才載得進來)
-    if (!got[K.updated] && !state.itemMap) return;
+    // 還沒有資料也照樣監聽:第一次開站時背景正在建,建好由 onTablesUpdated 補翻
     dbg(`[PTM/${TAG}] 結果列:物品表 ${Object.keys(state.itemMap ?? {}).length} 條、` +
       `傳奇名表 ${Object.keys(state.uniqueMap ?? {}).length} 條、` +
       `雙語顯示 ${state.bilingualMods ? '開' : '關'};詞綴表待閒置時載入`);
