@@ -1,0 +1,66 @@
+{
+  "version": 25,
+  "generatedAt": "2026-12-14T06:59:47.223Z",
+  "files": {
+    "translate.zh_TW.json": {
+      "sha256": "97daf23e4660d6fd514175c93fefddc7513d5865910e06bc2643c74422a1a28a",
+      "size": 81953
+    },
+    "clusterJewel.json": {
+      "sha256": "1368c48f521525bdc6f99bdf81f271302396e67f045cdb22de0ae76161a6cf34",
+      "size": 83215
+    },
+    "passivesNotable.json": {
+      "sha256": "1c5807c39865b4b949803c5a6a61e973084675f6e74a432d2c9465c27e91aedd",
+      "size": 122484
+    },
+    "ggpk.json": {
+      "sha256": "dc5805664dec360fc6e81192ae004feb60e78ba0ebb9a06e33811e5088669e2b",
+      "size": 4039259
+    },
+    "ggpk2.json": {
+      "sha256": "dd102cec67ce9c39bfb8e6fc3d80a515f6c4a77e6bd962ff5def475435f518be",
+      "size": 4090470
+    },
+    "api-us.json": {
+      "sha256": "2c2c441d8b7ffe0894a99721c493e56f1cdae41611d377c234fd7b9e2d41f0a6",
+      "size": 2692535,
+      "entries": 26305
+    },
+    "api-tw.json": {
+      "sha256": "910561be0f1f661e876066ccc51a1b743c56f1ff98de158bf99a1369aa0b4eca",
+      "size": 2495574,
+      "entries": 26098
+    },
+    "api2-us.json": {
+      "sha256": "a1fe4f1d940db361baea09551598098a6424b2620fcea10a4d085beca6dd6d25",
+      "size": 1281962,
+      "entries": 13887
+    },
+    "api2-tw.json": {
+      "sha256": "137fb291445c8eb66e624aa89a874e93b4d0ecde5fdc5bccfb32bd6e04939079",
+      "size": 982153,
+      "entries": 11128
+    },
+    "sitenames1.json": {
+      "sha256": "0c2fe98538dfcd8336ee634a85713917094aa35bc8ac141d9e8d96d3da61cc8a",
+      "size": 3289996,
+      "entries": 34732
+    },
+    "sitenames2.json": {
+      "sha256": "8c67a63b8301d495a439edeaf9ca49dc106abec1a093d34921b754576ba39866",
+      "size": 3552941,
+      "entries": 32794
+    },
+    "tierladders1.json": {
+      "sha256": "ce9cf1c6e388681eac40cdb4090a3420daeab4210d0ae652427a76dc4246e38a",
+      "size": 144364,
+      "entries": 385
+    },
+    "tierladders2.json": {
+      "sha256": "16f494614758ba9517544142a0ddabcb0c939af9739949174e22f8a72e21a0ef",
+      "size": 177579,
+      "entries": 531
+    }
+  }
+}
