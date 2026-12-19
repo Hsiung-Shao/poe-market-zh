@@ -263,6 +263,22 @@
     return { en: swap(en), zh: swap(zh) };
   }
 
+  // ── 冠詞當數值(2026-12-19 使用者回報:裂痕碑牌)──
+  // 另一類模板把「1」寫成冠詞,官方同樣只給這一個 id:
+  //   `… in Map spawn an additional Rare Monster when Stabilised` / 「…生成一名額外稀有怪物」
+  // 物品印的卻是 `spawn 3 additional Rare Monsters`。英文恰有一個 `a/an additional`、
+  // 中文恰有一個「一+量詞」或單獨的 1 時,把兩邊那一格換成 `#`。
+  // 中文有兩個以上候選就放棄(無從判定哪個是數量),保留英文。
+  const ARTICLE_EN_RE = /\ban?(?= (?:additional|extra)\b)/gi;
+  const COUNTED_EN_RE = /(?:^|\s)\d+ (?:additional|extra)\b/i;
+  const ONE_ZH_RE = /(?<![\d.])1(?![\d.]|\s*%)|(?<![其任同每唯])一(?=[個名隻道次波座張群支枚顆秒層件條位團滴具])/g;
+  function articleSlot(text, en, zh) {
+    if (!COUNTED_EN_RE.test(text) || en.includes('#') || zh.includes('#')) return null;
+    if ((en.match(ARTICLE_EN_RE) ?? []).length !== 1) return null;
+    if ((zh.match(ONE_ZH_RE) ?? []).length !== 1) return null;
+    return { en: en.replace(ARTICLE_EN_RE, '#'), zh: zh.replace(ONE_ZH_RE, '#') };
+  }
+
   // 用美服模板當擷取正則:轉義正則特殊字元後,把 # 換成捕獲群組。
   // 比「數值→#」穩健 —— 正負號與字面數字(如 per 100 maximum Mana 的
   // 100)都由模板自己界定,不會被誤當成待填的數值。
@@ -280,12 +296,13 @@
       const out = renderWith(text, f.en, f.zh);
       if (out) return out;
     }
-    // 最後才試字面數值槽位:整段單複數放寬只在這一步開(見 buildPattern 的 allWords)
+    // 最後才試字面數值與冠詞槽位:整段單複數放寬只在這一步開(見 buildPattern 的 allWords)
     for (const f of forms) {
-      const slotted = literalSlot(f.en, f.zh);
-      if (!slotted) continue;
-      const out = renderWith(text, slotted.en, slotted.zh, { allWords: true });
-      if (out) return out;
+      for (const slotted of [literalSlot(f.en, f.zh), articleSlot(text, f.en, f.zh)]) {
+        if (!slotted) continue;
+        const out = renderWith(text, slotted.en, slotted.zh, { allWords: true });
+        if (out) return out;
+      }
     }
     return null;
   }

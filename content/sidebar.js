@@ -577,7 +577,7 @@
   // 找不到 .content(官網改版或還沒渲染)就靜靜略過,不可拋 —— 側邊欄其他功能不該因此掛掉。
   function applyPageSqueeze() {
     if (ON_POE2_SITE) {
-      // 新官網:交易頁是全寬的 main.trade__main,離開交易頁會整個換掉 → 掛在 <html> 上用 CSS 讓開(sidebar.css)
+      // 新官網:單頁應用換頁會把內容整個換掉 → 變數掛在 <html> 上,由 CSS 讓整個 #app 讓開(sidebar.css)
       const root = document.documentElement;
       const on = onTradePage();
       root.classList.toggle('pmz-off-trade', !on);

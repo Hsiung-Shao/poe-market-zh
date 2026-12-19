@@ -1518,10 +1518,13 @@ html.pmz-result-links-on .resultset .row.pmz-tour-links-row .pmz-wiki-links { di
 .pmz-key-plus, .pmz-key-or { color: #7a6f5a; font-size: 11px; }
 
 /* ── PoE2 新官網(pathofexile2.com,2026-12)──
-   整站是單頁應用:離開交易頁時側邊欄整個收起來;交易頁的 main 全寬,面板開著就往旁邊讓。
-   寬度由 content/sidebar.js applyPageSqueeze 寫進變數。 */
+   整站是單頁應用:離開交易頁時側邊欄整個收起來;面板開著就把整頁往旁邊讓 ——
+   帳號列、Logo 導覽列、搜尋面板、頁尾都是 #app 的直接子元素,內距下在 #app 才會一起位移並保持置中
+   (只推 main 的話,導覽列留在原地:與搜尋面板錯開,視窗窄時還會被面板蓋住)。
+   寬度由 content/sidebar.js applyPageSqueeze 寫進變數;舊站也有 #app 但沒有 main.trade__main,不受影響。 */
 html.pmz-off-trade :is(.pmz-rail, .pmz-panel) { display: none !important; }
-main.trade__main {
-  margin-left: var(--pmz-squeeze-left, 0px);
-  margin-right: var(--pmz-squeeze-right, 0px);
+#app:has(> main.trade__main) {
+  box-sizing: border-box;
+  padding-left: var(--pmz-squeeze-left, 0px);
+  padding-right: var(--pmz-squeeze-right, 0px);
 }

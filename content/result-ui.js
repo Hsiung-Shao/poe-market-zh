@@ -25,6 +25,10 @@
     Requires: '需求',
     'Requires:': '需求:',
     Level: '等級',
+    // 物品卡底部的狀態行(clientstrings ItemPopup*,用字同 content/site-zh.js)
+    Corrupted: '已汙染',
+    Unidentified: '未鑑定',
+    Mirrored: '已複製',
   };
   // 物品卡的屬性名稱(2026-11-24):實機同樣是拆開的節點 <span>Area Level</span>: <span>83</span>。
   // 譯名取自遊戲檔 clientstrings 的 ItemDisplay*(GGPK 3.30.0);只收 PoE1 —— PoE2 的用字沒有對過。
@@ -76,6 +80,8 @@
   const UNITS = { second: '秒', minute: '分鐘', hour: '小時', day: '天', week: '週', month: '個月', year: '年' };
   const PHRASES = { yesterday: '昨天', 'last week': '上週', 'last month': '上個月', 'last year': '去年', 'just now': '剛剛' };
   const PATTERNS = [
+    // 全部載完(不超過 100 筆)時沒有括號那一段
+    [/^Showing ([\d,]+) results?$/, (m, shown) => `顯示 ${shown} 筆結果`],
     [/^Showing ([\d,]+) results? \(([\d,]+\+?) matched\)$/, (m, shown, total) => `顯示 ${shown} 筆結果(共 ${total} 筆符合)`],
     [/^Item Level: (\d+)$/, (m, n) => `物品等級: ${n}`],
     [/^Requires Level (\d+)(.*)$/, (m, n, rest) => `需求等級 ${n}${rest}`],

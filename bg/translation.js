@@ -193,6 +193,24 @@ function uniqueTwForm(en, id, usForms, twForms) {
   return ok[0];
 }
 
+// 台服原文的筆誤:句尾多一個沒有左括號的 `]`(「…生成一名額外稀有怪物]」)。
+// 只拿掉這種落單的右括號,成對的不動。回傳新物件,不改傳入的資料。
+const cleanTwText = (s) =>
+  (typeof s === 'string' && s.endsWith(']') && !s.includes('[') ? s.slice(0, -1).trimEnd() : s);
+function cleanTwStats(twStats) {
+  if (!twStats?.result) return twStats;
+  return {
+    ...twStats,
+    result: twStats.result.map((g) => ({
+      ...g,
+      entries: (g.entries ?? []).map((e) => {
+        const text = cleanTwText(e.text);
+        return text === e.text ? e : { ...e, text };
+      }),
+    })),
+  };
+}
+
 function translateStats(usStats, twStats, statFallback = {}) {
   const out = structuredClone(usStats);
   const twIndex = indexStatEntries(twStats);
@@ -1018,6 +1036,7 @@ function buildUniqueMap(ggpkUniques = {}) {
 // 供離線測試腳本驗證對照邏輯用,執行期不使用
 export const _test = {
   looksEnglish,
+  cleanTwStats,
   translateStats,
   translateItems,
   translateStatic,
@@ -1239,7 +1258,7 @@ async function buildOne(game) {
       if (!statsUsable) degraded.push('官方英文詞綴資料異常(非英文)');
 
       // ── 跨群橋接(只有需要的遊戲才開,見 bridgeTwStats 的註解)──
-      let twStats = tw?.stats;
+      let twStats = cleanTwStats(tw?.stats);
       if (CFG.bridgeStats && statsUsable && twStats) {
         const bridged = bridgeTwStats(us.stats, twStats);
         twStats = bridged.stats;

@@ -64,3 +64,13 @@ test('R1 結果數「10000+ matched」也換成中文', () => {
   assert.equal(t('Showing 100 results (10000+ matched)'), '顯示 100 筆結果(共 10000+ 筆符合)');
   assert.equal(t('Showing 100 results (1,234 matched)'), '顯示 100 筆結果(共 1,234 筆符合)');
 });
+
+test('R2 不超過 100 筆的結果數、物品卡「Corrupted」也換成中文', () => {
+  const sandbox = { location: { pathname: '/trade2/search/poe2/Standard' }, localStorage: { getItem: () => 'zh' }, document: {} };
+  vm.runInNewContext(RES, sandbox, { filename: 'content/result-ui.js' });
+  const t = sandbox.__pmzResultUi.translateText;
+  assert.equal(t('Showing 48 results'), '顯示 48 筆結果');
+  assert.equal(t('Showing 1 result'), '顯示 1 筆結果');
+  assert.equal(t('Corrupted'), '已汙染');
+  assert.equal(t('Corrupted Blood'), null);
+});
