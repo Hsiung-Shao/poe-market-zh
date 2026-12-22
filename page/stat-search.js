@@ -19,6 +19,14 @@
   const dbg = (...a) => console.info(...a);
 
   const PATCHED = Symbol('ptmTokenAnd');
+  // 官方語言頁(jp.pathofexile.com、pathofexile2.com/jp/trade):文字是官網自己的單一語言,空字串 = 英文主站。
+  // 每次都看當下網址 —— 新官網切語言不重新載入。
+  const langPage = () => {
+    if (typeof location === 'undefined') return '';
+    return /^(br|ru|th|de|fr|es|jp)\.pathofexile\.com$/.exec(location.hostname ?? '')?.[1]
+      ?? (/(^|\.)pathofexile2\.com$/.test(location.hostname ?? '')
+        ? /^\/(?!en\/|en$)([a-z]{2})(?:\/|$)/.exec(location.pathname ?? '')?.[1] : undefined) ?? '';
+  };
   // 0.3.x 的「同類詞綴合併選單」曾在這裡加一層摺疊顯示,已隨該功能一併移除
   // (見 CHANGELOG 0.4.0)。
 
@@ -28,7 +36,12 @@
   // 補充群組的標題跟著下拉本身的語言:content/bootstrap.js 在 document_start 寫入
   // 'ptm-ui-mode'(交易站中文化開著 = 'zh',English 介面或關掉中文化 = 'en')。
   // 每次組清單時才讀,切換語言重新整理後即生效。
+  const FUZZY_LABEL = {
+    br: 'Correspondências aproximadas', ru: 'Похожие результаты', th: 'ผลลัพธ์ใกล้เคียง', de: 'Ungefähre Treffer',
+    fr: 'Résultats approchants', es: 'Coincidencias aproximadas', jp: 'あいまい一致', tr: 'Yaklaşık eşleşmeler', kr: '유사 검색 결과',
+  };
   const extraGroupLabel = () => {
+    if (langPage()) return FUZZY_LABEL[langPage()] ?? 'Fuzzy matches';
     try {
       return localStorage.getItem('ptm-ui-mode') === 'zh' ? '模糊比對' : 'Fuzzy matches';
     } catch (_) {
@@ -46,13 +59,21 @@
 
   const CJK_RE = /[㐀-䶿一-鿿豈-﫿]/;
 
+  // 語言頁用:一個字的資訊量和漢字相當的文字(假名、諺文)也算「兩個字就夠」
+  const DENSE_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3\uf900-\ufaff]/;
+  // 語言頁的比對前處理:不分大小寫、重音(maximo = máximo)、全半形、平假名片假名。
+  // ⚠ 去重音後要組回來(NFC):諺文拆成字母後不組回去,兩個字會變成六個字元
+  const fold = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
+    .replace(/\u00df/g, 'ss').replace(/\u0131/g, 'i').replace(/\u0307/g, '')
+    .replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+
   // 詞綴下拉每列開頭的類型前綴:官網 Vue 3 版的 addStatFilterLabel 直接串英文 type
   // (「(pseudo) …」),不查 `__` 字典,這裡改查。只換開頭那一組括號,英文段的括號不動。
   // ⚠ 只認字典的自有字串屬性:`__.constructor` 之類的原型成員不能被當成譯名。
   // ⚠ 讀裸識別字 `__`,跟 page/ui-strings.js 同一套:別的腳本先以全域 `const __` 宣告時,
   //   ui-strings.js 會把字併進對方物件、不設 window.__,只看 window.__ 會整個退回英文。
   function translateTypePrefix(label) {
-    if (typeof label !== 'string') return label;
+    if (typeof label !== 'string' || langPage()) return label;
     let dict;
     try {
       if (localStorage.getItem('ptm-ui-mode') !== 'zh') return label;
@@ -78,6 +99,10 @@
   // (「pseudo 冰冷」)也要找得到,所以 full 另外附上原本的英文前綴(官網原生比對的就是英文)
   function segOf(ms, opt) {
     const raw = labelOf(ms, opt);
+    if (langPage()) {
+      const full = fold(raw); // 單一語言,括號裡是補充說明不是另一種語言 → 不分段
+      return { full, zh: '', en: full };
+    }
     const shown = translateTypePrefix(raw);
     const seg = splitLabel(shown);
     if (shown !== raw) seg.full += ` ${raw.slice(0, raw.indexOf(') ') + 1).toLowerCase()}`;
@@ -152,7 +177,8 @@
     const s = raw.replace(/\s+/g, '');
     if (!s) return false;
     let cjk = 0;
-    for (const ch of s) if (CJK_RE.test(ch)) cjk++;
+    const dense = langPage() ? DENSE_RE : CJK_RE;
+    for (const ch of s) if (dense.test(ch)) cjk++;
     return cjk >= 2 || s.length >= 3;
   }
 
@@ -220,7 +246,8 @@
   // 原生結果後面補上多關鍵字與模糊比對的命中
   function augment(self, native) {
     try {
-      const raw = String(self.search ?? '').trim();
+      const typed = String(self.search ?? '').trim();
+      const raw = langPage() ? fold(typed) : typed;
       if (!raw) return native;
       const extra = [];
       const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);

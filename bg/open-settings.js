@@ -4,6 +4,8 @@
 
 // ⚠ 與 manifest 側邊欄的 matches 相同(/trade/*、/trade2/*):裸 /trade(未登入時的 /trade?lang=…)不掛側邊欄,
 //   切過去或開到那裡都打不開設定
+import { LOCALE_ORIGINS } from './locales.js';
+
 export const TRADE_URL_PATTERNS = [
   'https://www.pathofexile.com/trade/*',
   'https://pathofexile.com/trade/*',
@@ -12,8 +14,10 @@ export const TRADE_URL_PATTERNS = [
   'https://pathofexile.tw/trade/*',
   'https://pathofexile.tw/trade2/*',
   'https://pathofexile2.com/trade/*',
+  'https://pathofexile2.com/*/trade/*', // 語言頁(/jp/trade/…)
+  ...LOCALE_ORIGINS.flatMap((o) => ['trade', 'trade2'].map((p) => o.replace(/\*$/, `${p}/*`))),
 ];
-const TRADE_RE = /^https:\/\/((www\.)?pathofexile\.(com|tw)\/trade2?|pathofexile2\.com\/trade)\//;
+const TRADE_RE = /^https:\/\/(((www|br|ru|th|de|fr|es|jp)\.)?pathofexile\.(com|tw)\/trade2?|pathofexile2\.com\/([a-z]{2}\/)?trade)\//;
 const DEFAULT_URL = 'https://www.pathofexile.com/trade/search';
 
 // windowId = 目前聚焦的視窗:別的視窗剛好作用中的交易站分頁不優先(否則會把使用者拉到另一個視窗)

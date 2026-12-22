@@ -8,17 +8,20 @@
 // ⚠ Firefox 不把 onMessage 當使用者輸入處理器,request 在這裡**一定**被拒,所以 Firefox 永遠走退路開授權頁 ——
 //   這是預期行為,不是 bug,不要為了 Firefox 把 request 拿掉。
 
+import { LOCALE_ORIGINS } from './locales.js';
+
 const SITES = {
   ninja: 'https://poe.ninja/*',
   pobbin: 'https://pobb.in/*',
   poe2: 'https://pathofexile2.com/*',
+  locales: LOCALE_ORIGINS, // 官方語言子網域,一次要七個
 };
 
 export function handlePermissionMessage(msg) {
-  const m = /^perm:(ninja|pobbin|poe2)(?:-(ask|remove))?$/.exec(msg?.t ?? '');
+  const m = /^perm:(ninja|pobbin|poe2|locales)(?:-(ask|remove))?$/.exec(msg?.t ?? '');
   if (!m) return null;
   const [, site, action] = m;
-  const origins = [SITES[site]];
+  const origins = [SITES[site]].flat();
   if (!action) {
     return chrome.permissions.contains({ origins })
       .then((granted) => ({ ok: true, granted }))

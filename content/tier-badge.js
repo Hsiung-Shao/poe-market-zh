@@ -34,6 +34,7 @@
 // 誰先跑誰建(ensureTail 兩支同名同形),徽章一律插在 tail 最前面,所以不論哪支先跑、
 // 哪支被關掉,順序都是「徽章 → ＋ → −」。版面規則全部在 content/sidebar.css(純 CSS,不量測)。
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
   const dbg = (...a) => console.info(...a);
 

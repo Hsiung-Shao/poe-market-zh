@@ -35,6 +35,8 @@
   const DATA_RE = /^\/api\/(trade2?)\/data\/(items|stats|static|filters)$/;
   // PoE2 新官網(pathofexile2.com,2026-12)的 API 是 `/api/trade/…`,沒有 2 → 那個網域一律算 PoE2
   const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname ?? '');
+  // 新官網的語言頁(/jp/trade/…)由官網自己提供文字:不攔。每次請求都看當下網址 —— 切語言不重新載入
+  const onLangPage = () => ON_POE2_SITE && /^\/(?!en\/|en$)[a-z]{2}(\/|$)/.test(location.pathname ?? '');
   const UI_MODE_KEY = 'ptm-ui-mode';
 
   const origFetch = window.fetch;
@@ -126,7 +128,7 @@
   window.fetch = function (input, init) {
     const url = urlOf(input);
     const m = url && DATA_RE.exec(url.pathname);
-    if (!m) return origFetch.apply(this, arguments);
+    if (!m || onLangPage()) return origFetch.apply(this, arguments);
 
     const args = arguments;
     return verdict().then((v) => {

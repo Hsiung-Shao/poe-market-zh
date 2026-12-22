@@ -13,6 +13,7 @@
 // (僅裝備詞綴;物品名/天賦卡不受此設定影響)。
 
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
   const dbg = (...a) => console.info(...a);
 

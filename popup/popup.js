@@ -4,6 +4,7 @@
 //   ?ask=ninja  poe.ninja 授權退路(物價查詢 / poe.ninja 雙語;Firefox 不能在背景直接跳授權對話框,bg/perms.js)
 //   ?ask=pobbin pobb.in 授權退路(pobb.in 中文化,同上)
 //   ?ask=poe2   PoE2 新官網(pathofexile2.com)授權退路:一般已內建,只有瀏覽器沒給權限時從側邊欄提醒進來
+//   ?ask=locales 官方語言子網域(jp.pathofexile.com 等)授權退路
 // 沒帶 ask 打開時直接請背景打開交易站設定。
 //
 // 介面語言(uiLang,2026-09-21):中文 / English。English = 交易站不翻、不載任何中文資料。字串表在 shared/i18n.js。
@@ -24,6 +25,10 @@ I18N.register({
     'pop.poe2Ask': '官方把 PoE2 市集搬到新網址 pathofexile2.com。\n請按上面的按鈕允許存取,新市集才會有中文化與側邊欄;只玩 PoE1 可以直接關掉這一頁。',
     'pop.poe2On': '已允許。開著的 PoE2 市集會自動重新整理,中文化與側邊欄就會出現',
     'pop.poe2Off': '沒有取得 pathofexile2.com 的存取權限;之後可在舊的 PoE2 市集側邊欄再允許',
+    'pop.locales': '允許存取官方語言站',
+    'pop.localesAsk': '在 br、ru、th、de、fr、es、jp.pathofexile.com 使用書籤與模糊搜尋。\n請按上面的按鈕允許存取。',
+    'pop.localesOn': '已允許。開著的語言站會自動重新整理,側邊欄就會出現',
+    'pop.localesOff': '沒有取得官方語言站的存取權限',
     'pop.openSettings': '開啟交易站設定',
     'pop.ninjaAsk': '側邊欄的「物價」分頁與 poe.ninja 雙語要讀 poe.ninja。\n要用的話請按上面的按鈕允許存取;不需要就直接關掉這一頁。',
     'pop.ninjaOn': '已允許存取 poe.ninja,回交易頁的側邊欄即可使用物價查詢',
@@ -49,6 +54,10 @@ I18N.register({
     'pop.poe2Ask': 'The PoE2 trade site moved to pathofexile2.com.\nClick the button above to allow access so this extension works there. If you only play PoE1, just close this page.',
     'pop.poe2On': 'Access granted. Open PoE2 trade tabs reload automatically and the extension appears there',
     'pop.poe2Off': 'Access to pathofexile2.com was not granted. You can allow it later from the sidebar on the old PoE2 trade page',
+    'pop.locales': 'Allow access to other language sites',
+    'pop.localesAsk': 'Use bookmarks and fuzzy search on br, ru, th, de, fr, es and jp.pathofexile.com.\nClick the button above to allow access.',
+    'pop.localesOn': 'Access granted. Open tabs on those sites reload automatically and the sidebar appears there',
+    'pop.localesOff': 'Access to the other language sites was not granted',
     'pop.openSettings': 'Open trade site settings',
     'pop.ninjaAsk': 'The sidebar "Prices" tab and poe.ninja bilingual read from poe.ninja.\nTo use them, click the button above and allow access. Otherwise just close this page.',
     'pop.ninjaOn': 'Access to poe.ninja granted. Price check is ready in the sidebar on the trade page',
@@ -67,7 +76,8 @@ I18N.register({
   },
 });
 
-const ORIGINS = { ninja: 'https://poe.ninja/*', pobbin: 'https://pobb.in/*', poe2: 'https://pathofexile2.com/*' };
+const ORIGINS = { ninja: 'https://poe.ninja/*', pobbin: 'https://pobb.in/*', poe2: 'https://pathofexile2.com/*',
+  locales: ['br', 'ru', 'th', 'de', 'fr', 'es', 'jp'].map((l) => `https://${l}.pathofexile.com/*`) };
 
 function showStatus(msg, isError = false) {
   statusEl.textContent = msg;
@@ -110,7 +120,7 @@ function renderLangSelect() {
 // init 裡任何一步丟例外都會讓這頁停在半成品,所以權限查詢自己吞掉錯誤,查不到就當作沒開
 async function granted(site) {
   try {
-    return await chrome.permissions.contains({ origins: [ORIGINS[site]] });
+    return await chrome.permissions.contains({ origins: [ORIGINS[site]].flat() });
   } catch (_) {
     return false;
   }
@@ -120,13 +130,14 @@ async function granted(site) {
 // (Firefox 只承認使用者輸入處理器裡第一個呼叫的手勢,await 過後 request 會被拒)
 function bindAsk(site, btnSel, onKey, offKey) {
   $(btnSel).addEventListener('click', async () => {
-    const ok = await chrome.permissions.request({ origins: [ORIGINS[site]] }).catch(() => false);
+    const ok = await chrome.permissions.request({ origins: [ORIGINS[site]].flat() }).catch(() => false);
     $(btnSel).classList.toggle('armed', !ok);
     showStatus(t(ok ? onKey : offKey), !ok);
   });
 }
 bindAsk('ninja', '#ninjaToggle', 'pop.ninjaOn', 'pop.ninjaOff');
 bindAsk('poe2', '#poe2Toggle', 'pop.poe2On', 'pop.poe2Off');
+bindAsk('locales', '#localesToggle', 'pop.localesOn', 'pop.localesOff');
 bindAsk('pobbin', '#pobbinToggle', 'pop.pobbinOn', 'pop.pobbinOff');
 
 function showAsk(site) {
@@ -186,7 +197,7 @@ async function init() {
     else $('#openSettings').hidden = false;
     return;
   }
-  if (ASK === 'ninja' || ASK === 'pobbin' || ASK === 'poe2') {
+  if (ASK === 'ninja' || ASK === 'pobbin' || ASK === 'poe2' || ASK === 'locales') {
     if (await granted(ASK)) showStatus(t(`pop.${ASK}On`));
     else showAsk(ASK);
     return;

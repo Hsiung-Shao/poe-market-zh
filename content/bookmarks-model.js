@@ -30,6 +30,24 @@
     ? { site: s.site, poeVersion: s.poeVersion }
     : {});
   const siteOf = (origin) => (/(^|[/.])pathofexile\.tw(\/|:|$)/.test(String(origin ?? '')) ? 'tw' : 'intl');
+  // 官方語言頁(2026-12-22)。舊網域七個子網域;PoE2 新官網用路徑,另外還有土耳其文(tr)等。
+  // ⚠ 搜尋編號(H4sI…)裡寫的是**該語言的物品名**,換語言開會被官網拒絕(Unknown item base type,實測)
+  //   → 書籤與歷史要記住語言,開的時候回到那個語言的頁面。沒有 lang = 英文主站(舊資料一律如此)。
+  const LANG_HOST_RE = /^(br|ru|th|de|fr|es|jp)\.pathofexile\.com$/;
+  const LANG_PATH_RE = /^\/(?!en\/|en$)([a-z]{2})(?=\/|$)/;
+  const SUBDOMAIN_LANGS = new Set(['br', 'ru', 'th', 'de', 'fr', 'es', 'jp']);
+  const isPoe2Host = (host) => /^(www\.)?pathofexile2\.com$/.test(host);
+  function langOf(href) {
+    try {
+      const u = new URL(href);
+      return LANG_HOST_RE.exec(u.hostname)?.[1]
+        ?? (isPoe2Host(u.hostname) ? LANG_PATH_RE.exec(u.pathname)?.[1] : undefined) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+  // 只有非英文才寫這一欄,既有書籤與匯出檔的形狀不變
+  const langField = (lang) => (typeof lang === 'string' && /^[a-z]{2}$/.test(lang) && lang !== 'en' ? { lang } : {});
   const DEFAULT_ICON = '📁';
   // 官方 search id 的字元集。3.29.3b 起官網**不再產生 10 碼短編號**,改成把整個查詢
   // gzip 之後以 **base64url** 編碼塞進網址(`H4sI…`,長度隨查詢複雜度變動),
@@ -130,6 +148,7 @@
       league, // null = 開啟時才決定(Extension 的 "Auto")
       // 建立時所在的站。只影響「書籤自己存的聯盟」能不能用(見 resolveLeague);舊資料 = 國際服
       site: SITES.has(raw.site) ? raw.site : 'intl',
+      ...langField(raw.lang),
       realm: PC_REALMS.has(raw.realm) ? raw.realm : '',
       type: TYPES.has(raw.type) ? raw.type : 'search',
       poeVersion: GAME_VERSIONS.has(raw.poeVersion) ? raw.poeVersion : 'Poe1',
@@ -550,6 +569,7 @@
         type: TYPES.has(h.type) ? h.type : 'search',
         poeVersion: GAME_VERSIONS.has(h.poeVersion) ? h.poeVersion : 'Poe1',
         site: SITES.has(h.site) ? h.site : 'intl',
+        ...langField(h.lang),
         name: String(h.name ?? '').trim() || searchId,
         at: Number.isFinite(h.at) ? h.at : Date.now(),
       });
@@ -647,7 +667,8 @@
   // ⚠ realm 段只在**非 PC** 時出現(官網:`"pc" !== realm ? "/" + realm : ""`)。
   //   以前這裡只認 `poe2`,Xbox / Sony 的網址會把 realm 當成聯盟、
   //   聯盟當成 search id,整組錯位 —— 書籤開出來是別的聯盟的空搜尋。
-  const TRADE_PATH_RE = /^\/trade(2)?\/(search|exchange)(?:\/(poe2|xbox|sony))?\/([^/]+)(?:\/([^/]+))?/;
+  // 最前面可能有 PoE2 新官網的語言段(`/jp/trade/…`)
+  const TRADE_PATH_RE = /^(?:\/[a-z]{2})?\/trade(2)?\/(search|exchange)(?:\/(poe2|xbox|sony))?\/([^/]+)(?:\/([^/]+))?/;
 
   function leagueFromHref(href) {
     try {
@@ -677,6 +698,7 @@
       // ⚠ `m[3]` 現在也可能是 xbox / sony(PoE1 的主機版),不可以再當成 PoE2 的訊號
       poeVersion: m[1] || realmSeg === 'poe2' ? 'Poe2' : 'Poe1',
       realm: PC_REALMS.has(realmSeg) ? realmSeg : '',
+      ...langField(langOf(href)),
     };
   }
 
@@ -700,6 +722,7 @@
       searchId: cur.searchId,
       type: cur.type,
       realm: cur.realm,
+      lang: cur.lang, // 換成現在這一頁的語言(沒有 = 英文主站)
       // 帶條件的書籤換成官方搜尋編號之後,那兩個欄位就沒有意義了(留著會讓
       // buildTradeUrl 繼續走 ?q= 那條路,等於沒換)
       query: null,
@@ -731,10 +754,17 @@
   // PoE2 新官網(2026-12):整站只有 PoE2,網址是 /trade/…/poe2/…,沒有 trade2
   const POE2_SITE_RE = /^https:\/\/(www\.)?pathofexile2\.com$/;
   function buildTradeUrl(pageOrigin, bookmark, league) {
-    const onPoe2Site = POE2_SITE_RE.test(String(pageOrigin ?? ''));
     const isPoe2 = bookmark?.poeVersion === 'Poe2';
-    // 在新官網點 PoE1 的書籤:那裡沒有 PoE1,開回國際服
-    const origin = onPoe2Site && !isPoe2 ? 'https://www.pathofexile.com' : pageOrigin;
+    const lang = siteOf(pageOrigin) === 'tw' ? '' : langField(bookmark?.lang).lang ?? '';
+    // 舊網域沒有子網域的語言(土耳其文等)只有新官網開得了
+    const onPoe2Site = POE2_SITE_RE.test(String(pageOrigin ?? ''))
+      || (isPoe2 && !!lang && !SUBDOMAIN_LANGS.has(lang));
+    // 開回書籤自己的語言;在新官網點 PoE1 的書籤:那裡沒有 PoE1,開回國際服
+    let origin = pageOrigin;
+    if (onPoe2Site && isPoe2) origin = `https://pathofexile2.com${lang ? `/${lang}` : ''}`;
+    else if (onPoe2Site || lang !== langOf(pageOrigin)) {
+      origin = `https://${SUBDOMAIN_LANGS.has(lang) ? lang : 'www'}.pathofexile.com`;
+    }
     const type = TYPES.has(bookmark?.type) ? bookmark.type : 'search';
     const lg = encodeURIComponent(league || 'Standard');
     // 主機版 realm 要原樣還原,否則 Xbox / Sony 的書籤會開到 PC 的市場。
@@ -1077,6 +1107,7 @@
     encodeSearchQuery,
     defaultName,
     siteOf,
+    langOf,
     resolveLeague,
     isNewTabClick,
     anyExpanded,

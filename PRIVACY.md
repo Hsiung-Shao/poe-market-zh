@@ -1,6 +1,6 @@
 # Poe Market Zh 隱私權政策 / Privacy Policy
 
-最後更新:2026-12-12
+最後更新:2026-12-22
 
 ## 中文
 
@@ -35,6 +35,9 @@
 
 ### 大量賣家自動載入(選用功能)
 側邊欄「大量賣家」分頁預設關閉。使用者開啟並停在這個分頁時,本擴充會替使用者觸發交易站頁面原本的「載入下一批結果」,效果等同使用者自己往下捲動,預設最多載入到前 50 筆,使用者可改成前 100 筆或關閉。這些請求**由交易站頁面自己發出**,帶著使用者在 `pathofexile.com` / `pathofexile.tw` 的登入狀態,會用到使用者在官網的請求額度;本擴充只讀取官網回應中的請求額度資訊,用來在額度快用完時暫停。本擴充不另外發出任何請求,也不保存或傳送這些結果。
+
+### 其他語言的官方市集(選用功能)
+使用者在側邊欄設定按下允許並於授權對話框同意後,本擴充才會在 `br`、`ru`、`th`、`de`、`fr`、`es`、`jp` 的 `pathofexile.com` 子網域的交易頁上執行,提供搜尋書籤、搜尋歷史與下拉選單的模糊搜尋。頁面文字由官網提供,本擴充不翻譯、不傳送頁面內容;書籤與歷史只存在使用者的瀏覽器內,並多記一個語言代碼。
 
 ### pobb.in 中文化(選用功能)
 使用者在交易站側邊欄的設定開啟並於授權對話框同意後,本擴充才會在 `pobb.in` 的頁面上執行,**只在使用者的瀏覽器內**把頁面上的英文字替換成中文顯示。頁面文字只在本機用來比對譯名,**不會傳送到任何地方**,也不保存角色名稱與帳號名稱;唯一會記在本機的是頁面聯盟選單裡的聯盟名稱(用來讓聯盟名維持英文、不被翻譯)。關閉開關後頁面即時還原為英文。此功能所需的名稱資料來自上述 `raw.githubusercontent.com`。
@@ -83,6 +86,9 @@ These requests carry no user-identifying information and use no cookies.
 
 ### Bulk sellers auto-load (optional)
 The sidebar's "Bulk sellers" tab is off by default. When the user turns it on and has that tab open, the Extension triggers the trade page's own "load the next batch of results", the same as the user scrolling down, up to the first 50 results by default (the user can change this to 100 or turn it off). These requests are **made by the trade page itself** with the user's signed-in session on `pathofexile.com` / `pathofexile.tw` and count toward the user's request allowance on the site; the Extension only reads the allowance information in the site's responses so it can pause before running out. The Extension makes no additional requests and does not store or send these results anywhere.
+
+### Official trade sites in other languages (optional)
+Only after the user clicks Allow in the sidebar settings and approves the permission prompt does the Extension run on the trade pages of the `br`, `ru`, `th`, `de`, `fr`, `es` and `jp` subdomains of `pathofexile.com`, providing search bookmarks, search history and fuzzy dropdown search. The site supplies its own text; the Extension does not translate or transmit page content. Bookmarks and history stay in the user's browser, with a language code added.
 
 ### pobb.in localization (optional)
 Only after the user turns it on in the sidebar settings on the trade site and approves the permission prompt does the Extension run on `pobb.in` pages, replacing English text with Chinese **inside the user's browser only**. Page text is only matched locally against the name data and is **never transmitted anywhere**; character and account names are not stored. The only thing kept locally is the list of league names from the page's league selector (so league names stay in English); turning the switch off restores the English text immediately. The name data for this feature comes from `raw.githubusercontent.com` listed above.

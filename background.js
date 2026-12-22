@@ -4,6 +4,7 @@
 import { buildTranslation, chineseDataAllowed, handleTranslationMessage, purgeChineseData } from './bg/translation.js';
 import { handleNinjaMessage } from './bg/ninja.js';
 import { handleSitesMessage, syncSiteScripts, reloadPoe2Tabs, POE2_ORIGIN } from './bg/sites.js';
+import { syncLocaleScripts, reloadLocaleTabs } from './bg/locales.js';
 import { handleTiersMessage } from './bg/tiers.js';
 import { handlePermissionMessage } from './bg/perms.js';
 import { openTradeSettings } from './bg/open-settings.js';
@@ -20,6 +21,7 @@ async function gamesToBuild() {
 }
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+  syncLocales(); // 擴充更新會清掉動態註冊,要重新註冊(沒授權就什麼都不做)
   const defaults = await chrome.storage.local.get(['language', 'uiLang']);
   // 舊版(≤ 329.5.2)的遠端字典快取鍵:translate.json 已併入 ggpk.json 的 legacyItems,
   // 這個鍵沒有任何程式會再讀,不清會永久留 400 KB 在 storage 裡
@@ -54,6 +56,10 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 function syncSites() {
   syncSiteScripts().catch((err) => console.warn('[PTM] 網站中文化註冊失敗:', err));
 }
+function syncLocales() {
+  return syncLocaleScripts().catch((err) => console.warn('[PTM] 語言站註冊失敗:', err));
+}
+chrome.runtime.onStartup?.addListener(syncLocales);
 chrome.runtime.onStartup?.addListener(syncSites);
 // 開瀏覽器時先把過期的資料更新好,當天第一次開交易站就是最新的(門檻同 content/bootstrap.js 的 STALE_MS)
 chrome.runtime.onStartup?.addListener(async () => {
@@ -65,8 +71,11 @@ chrome.runtime.onStartup?.addListener(async () => {
 chrome.permissions.onAdded?.addListener(async (added) => {
   await syncSiteScripts().catch((err) => console.warn('[PTM] 網站中文化註冊失敗:', err));
   if (added?.origins?.some((o) => o === POE2_ORIGIN)) reloadPoe2Tabs();
+  await syncLocales();
+  reloadLocaleTabs(added?.origins ?? []);
 });
 chrome.permissions.onRemoved?.addListener(syncSites);
+chrome.permissions.onRemoved?.addListener(syncLocales);
 
 // 切到 English:把已經下載的中文資料清掉(使用者 2026-09-21 要求)。
 // 掛在 storage 變更上而不是各個按鈕裡 —— popup 與側邊欄都能切,這裡一處保證都會清。

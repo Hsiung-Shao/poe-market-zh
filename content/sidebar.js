@@ -72,7 +72,9 @@
   const IS_POE2 = GAME.id === 'poe2';
   // PoE2 新官網(pathofexile2.com,2026-12)整站是單頁應用:腳本掛全站,只在交易頁顯示側邊欄
   const ON_POE2_SITE = /(^|\.)pathofexile2\.com$/.test(location.hostname);
-  const onTradePage = () => !ON_POE2_SITE || /^\/trade(\/|$)/.test(location.pathname);
+  const onTradePage = () => !ON_POE2_SITE || /^(\/[a-z]{2})?\/trade(\/|$)/.test(location.pathname);
+  // 官方語言頁(jp.pathofexile.com、pathofexile2.com/jp/trade):只有書籤、歷史、設定;空字串 = 英文主站 / 台服
+  const LOCALE = globalThis.PMZ_LOCALE ?? M.langOf(location.href);
   const POE_VER = IS_POE2 ? 'Poe2' : 'Poe1'; // 書籤/歷史的 poeVersion 欄位用的字面值
   // 站別(2026-09-21):國際服 / 台服。台服拔掉翻譯、雙語、poe.ninja 物價三項;
   // 書籤與歷史兩服共用,但聯盟名各服各自(台服是中文),所以聯盟設定分站存。
@@ -82,7 +84,7 @@
   // 聯盟設定鍵:`league` / `lastLeague`(PoE1 國際服,舊鍵不動)+ `2`(PoE2)+ `Tw`(台服)
   const leagueKey = (poeVersion, kind) => `${kind}${poeVersion === 'Poe2' ? '2' : ''}${IS_TW ? 'Tw' : ''}`;
   // 這一頁有沒有物價分頁:poe.ninja 只有 PoE1 國際服的資料(台服拔掉,使用者裁定)
-  const HAS_PRICES = !IS_POE2 && !IS_TW;
+  const HAS_PRICES = !IS_POE2 && !IS_TW && !LOCALE;
 
   const DEFAULT_SETTINGS = {
     autoInstantBuyout: false, // 開頁自動把狀態設為「即刻購買」
@@ -139,6 +141,7 @@
     biSize: null, // 雙語小字字級(storage bilingualFontSize;shared/bi-style.js 驗證)
     biColor: null, // pobb.in / poe.ninja 雙語小字顏色(storage bilingualColor)
     siteZh: false, // pobb.in 中文化(storage siteZh;2026-11-04 起開關只在這裡,不在 popup)
+    localesPerm: null, // 官方語言子網域選用權限:null = 還沒查
     poe2Perm: null, // PoE2 新官網(pathofexile2.com)選用權限:null = 還沒查
     pobbPerm: null, // pobb.in 選用權限:null = 還沒查
     transStatus: null, // translation:status 的回應(翻譯資料區展開時才抓)
@@ -193,14 +196,14 @@
     chrome.storage.local.set({ uiLang: val, language });
     setUiLang(val);
     state.language = language;
-    if (translatesSite && !IS_TW) chrome.runtime.sendMessage({ t: 'translation:build', game: GAME.id }).catch(() => {});
+    if (translatesSite && !IS_TW && !LOCALE) chrome.runtime.sendMessage({ t: 'translation:build', game: GAME.id }).catch(() => {});
     render();
   }
 
   // 顯示中文物品名的條件:選了中文介面 + 國際服 + 交易站翻譯開著。
   // ⚠ English 介面「不載入任何中文資料」(使用者 2026-09-21 裁定)—— 不只不顯示,連讀都不讀。
   function showZhNames() {
-    return state.uiLangChosen && state.uiLang === 'zh' && !IS_TW && state.language === 'zh_tw';
+    return state.uiLangChosen && state.uiLang === 'zh' && !IS_TW && !LOCALE && state.language === 'zh_tw';
   }
 
   // 還沒選語言時,每個分頁頂端的選擇列。文字中英並列(看不懂中文的人也要看得懂)。
@@ -350,6 +353,7 @@
     for (const folder of state.data.folders) {
       const bm = folder.bookmarks.find((b) => b.id === pending.id);
       if (!bm) continue;
+      if ((bm.lang ?? '') !== (cur.lang ?? '')) break; // 編號裡是另一個語言的物品名,不能寫回這筆書籤
       // ⚠ 判斷一律走 planSearchIdAdoption(純函式、有離線鎖)——
       //   這裡只負責把結果寫回去。不要把判斷搬回這一層。
       const plan = M.planSearchIdAdoption(bm, cur.searchId, pending.league, SITE);
@@ -379,7 +383,8 @@
       const node = document.querySelector(sel);
       const raw = kind === 'value' ? node?.value : node?.textContent;
       const text = raw?.trim().replace(/^~/, '');
-      if (text && !NAME_PLACEHOLDER_RE.test(text)) return text.slice(0, 60);
+      const hint = node?.closest?.('.multiselect')?.querySelector('input')?.placeholder?.trim(); // 任何語言的提示字都不是名稱
+      if (text && text !== hint && !NAME_PLACEHOLDER_RE.test(text)) return text.slice(0, 60);
     }
     return null;
   }
@@ -408,6 +413,8 @@
   function onUrlMaybeChanged() {
     if (location.href === lastHref) return;
     lastHref = location.href;
+    // 新官網切語言不重新載入,但翻譯、結果列等腳本是載入時決定要不要啟用的 → 到了交易頁就重載一次
+    if (ON_POE2_SITE && onTradePage() && M.langOf(location.href) !== LOCALE) { location.reload(); return; }
     applyPageSqueeze(); // 新官網在交易頁與其他頁之間切換不會重新載入
     syncGameTab();
     rememberLeague();
@@ -627,7 +634,7 @@
     ? [['bookmarks', 'sb.tab.bookmarks'], ['history', 'sb.tab.history'], ['bulk', 'sb.tab.bulk'], ['settings', 'sb.tab.settingsIcon']]
     : [['bookmarks', 'sb.tab.bookmarks'], ['history', 'sb.tab.history'], ['prices', 'sb.tab.prices'], ['bulk', 'sb.tab.bulk'], ['settings', 'sb.tab.settingsIcon']];
   // 由設定開關決定顯示與否的分頁(關掉 = rail 鈕與分頁都藏起來,停在上面的退回書籤)
-  const tabEnabled = (tab) => tab !== 'bulk' || state.settings.bulkSellers === true;
+  const tabEnabled = (tab) => tab !== 'bulk' || (state.settings.bulkSellers === true && !LOCALE);
 
   function persistUi() {
     chrome.storage.local.set({ [UI_KEY]: { open: !!state.open, tab: state.tab, settingsOpen: state.settingsOpen } });
@@ -798,6 +805,7 @@
     // 收合時也看得到。不需要 tourPending:按了就跑,結束後面板還原
     railBtns.tour = railBtn('help', 'sb.set.tourReplay', () => globalThis.__pmzTour?.start({ replay: true }));
     railBtns.tour.classList.add('pmz-tour-replay');
+    if (LOCALE) railBtns.tour.hidden = true; // 導覽介紹的多是翻譯功能
     rail.append(railBtns.settings, railBtns.tour, el('div', 'pmz-rail-sep'), el('div', 'pmz-rail-spacer'));
     for (const [icon, titleKey, href] of [
       ['coffee', 'sb.rail.coffee', RAIL_LINKS.coffee],
@@ -1777,6 +1785,7 @@
       type: cur.type,
       poeVersion: cur.poeVersion,
       site: SITE,
+      lang: cur.lang,
     });
     if (!bm) {
       state.dataMsg = { ok: false, text: tr('sb.bm.noSearchId') };
@@ -1877,6 +1886,8 @@
     const name = el('span', 'pmz-item-name', (bm.type === 'exchange' ? '⇄ ' : '') + bm.name);
     name.title = `${bm.searchId ? bm.searchId : tr('sb.bm.customQuery')} / ${bm.poeVersion === 'Poe2' ? 'PoE2' : 'PoE1'}`;
     nameRow.appendChild(name);
+    const tag = langTag(bm);
+    if (tag) nameRow.appendChild(tag);
     item.appendChild(nameRow);
 
     const acts = el('div', 'pmz-item-acts');
@@ -2217,6 +2228,7 @@
       type: entry.type,
       poeVersion: entry.poeVersion,
       site: entry.site ?? SITE,
+      ...(entry.lang ? { lang: entry.lang } : {}),
       name: entry.name,
       at: Date.now(),
     });
@@ -2374,7 +2386,7 @@
   function paintSellerBadges() {
     const rows = [...document.querySelectorAll(BULK_SEL.row)];
     let counts = new Map();
-    if (state.settings.bulkSellers === true && globalThis.pmzBulk) {
+    if (state.settings.bulkSellers === true && !LOCALE && globalThis.pmzBulk) {
       const entries = [];
       for (const r of rows) {
         const v = state.bulk.get(r.dataset.id);
@@ -2775,6 +2787,8 @@
       const name = el('span', 'pmz-item-name', (h.type === 'exchange' ? '⇄ ' : '') + h.name);
       name.title = `${h.league} / ${h.searchId}`;
       top.appendChild(name);
+      const tag = langTag(h);
+      if (tag) top.appendChild(tag);
       item.appendChild(top);
       onActivate(item, () => {
         location.href = M.buildTradeUrl(location.origin, { ...h, searchId: h.searchId }, h.league);
@@ -2825,6 +2839,7 @@
             type: h.type,
             poeVersion: h.poeVersion,
             site: h.site,
+            lang: h.lang,
           });
           if (bm) folder.bookmarks.unshift(bm);
           folder.collapsed = false;
@@ -3596,6 +3611,38 @@
     return state.pobbPerm;
   }
 
+  // 官方語言子網域(jp.pathofexile.com 等)的選用權限:允許一次,七個一起
+  function renderLocalesRow(box) {
+    if (state.localesPerm === null) checkLocalesPermission().then(() => state.tab === 'settings' && render());
+    const row = el('div', 'pmz-setting-row');
+    row.appendChild(el('span', null, tr('sb.set.locales')));
+    infoMark(row, tr('sb.set.locales.info'));
+    if (state.localesPerm) row.appendChild(el('span', 'pmz-granted', tr('sb.set.granted')));
+    else {
+      const ask = actionBtn(tr('sb.set.allow'), tr('sb.set.allow'), async () => {
+        // ⚠ 必須是點擊後第一個非同步動作(見 bg/perms.js)
+        const res = await chrome.runtime.sendMessage({ t: 'perm:locales-ask' }).catch(() => null);
+        if (res?.direct) state.localesPerm = res.granted === true;
+        else if (res?.ok) state.dataMsg = { ok: true, text: tr('sb.set.locales.askTab') };
+        render();
+      });
+      row.appendChild(ask);
+    }
+    box.appendChild(row);
+  }
+  async function checkLocalesPermission() {
+    const res = await chrome.runtime.sendMessage({ t: 'perm:locales' }).catch(() => null);
+    state.localesPerm = res?.granted === true;
+    return state.localesPerm;
+  }
+  // 不是這一頁語言的書籤 / 紀錄:名稱旁標語言代碼(點下去會開回那個語言)
+  function langTag(entry) {
+    if (IS_TW || (entry?.lang ?? '') === LOCALE) return null;
+    const tag = el('span', 'pmz-lang-tag', (entry?.lang || 'en').toUpperCase());
+    tag.title = tr('sb.bm.otherLang');
+    return tag;
+  }
+
   // 新官網是必要網站,一般不會出現。只有瀏覽器沒給權限時(Firefox 更新後、使用者自己關掉網站存取)才在舊的 trade2 頁提醒
   function renderPoe2SiteBanner(body) {
     if (!IS_POE2 || IS_TW || ON_POE2_SITE || isDemo() || state.settings.poe2BannerOff) return;
@@ -3744,7 +3791,7 @@
     // ── 1. 中文化與網站 ──
     // 交易站中文化 / 雙語:台服頁面本身就是中文(拔掉,使用者裁定);English 與還沒選語言時也不翻。
     // pobb.in / poe.ninja 只在中文介面有意義(English = 不載任何中文資料)
-    const showTrade = !IS_TW && zhUi;
+    const showTrade = !IS_TW && !LOCALE && zhUi;
     if (zhUi && state.pobbPerm === null) checkPobbPermission().then(() => state.tab === 'settings' && render());
     if (zhUi && state.ninjaPerm === null) checkNinjaPermission().then(() => state.tab === 'settings' && render());
     const langName = globalThis.PMZ_I18N.langInfo(state.uiLang)?.name ?? state.uiLang;
@@ -3762,6 +3809,7 @@
       infoMark(langRow, tr('sb.set.uiLang.info'));
       langRow.appendChild(langSelect(true));
       box.appendChild(langRow);
+      if (!IS_TW) renderLocalesRow(box);
       if (showTrade) {
         switchRow(box, tr('sb.set.translate'), state.language === 'zh_tw', (on) => {
           const val = on ? 'zh_tw' : 'us';
@@ -3901,7 +3949,7 @@
     accSection(body, 'sidebar', tr('sb.set.section.sidebar'), sumJoin([
       tr(s.sidebarSide === 'left' ? 'sb.set.sum.left' : 'sb.set.sum.right'),
       tr('sb.set.sum.keepOpen', { v: onText(s.keepPanelOpen !== false) }),
-      tr('sb.set.sum.bulk', { v: onText(s.bulkSellers === true) }),
+      LOCALE ? null : tr('sb.set.sum.bulk', { v: onText(s.bulkSellers === true) }),
     ]), (box) => {
       segRow(box, tr('sb.set.position'), [['left', tr('sb.set.left')], ['right', tr('sb.set.right')]],
         (val) => s.sidebarSide === val,
@@ -3918,9 +3966,9 @@
       // 關掉 = 回到舊行為:每次開頁面板都是收合的。開關本身存 settings(偏好),
       // 「上次是開是關」存 sidebarUi(狀態)—— 兩者分開,關掉再打開也不會遺失上次的狀態。
       settingToggle(box, 'keepPanelOpen', tr('sb.set.keepPanelOpen'), null, tr('sb.set.keepPanelOpen.info'));
-      settingToggle(box, 'autoInstantBuyout', tr('sb.set.autoInstantBuyout'), null, tr('sb.set.autoInstantBuyout.info'));
+      if (!LOCALE) settingToggle(box, 'autoInstantBuyout', tr('sb.set.autoInstantBuyout'), null, tr('sb.set.autoInstantBuyout.info'));
       // 大量賣家分頁:關掉時 rail 鈕與分頁即時藏起來(render → updateRail 依 tabEnabled)
-      settingToggle(box, 'bulkSellers', tr('sb.set.bulkSellers'), null, tr('sb.set.bulkSellers.info'));
+      if (!LOCALE) settingToggle(box, 'bulkSellers', tr('sb.set.bulkSellers'), null, tr('sb.set.bulkSellers.info'));
     });
 
     // ── 4. 結果列與篩選 ──
@@ -3933,14 +3981,14 @@
       ['tierPicker', 'sb.set.tierPicker'],
     ];
     const enabledShort = RESULT_KEYS.filter(([k]) => (k === 'resultLinks' ? s[k] === true : s[k] !== false)).map(([k]) => tr(`sb.set.short.${k}`));
-    accSection(body, 'results', tr('sb.set.sec.results'),
+    if (!LOCALE) accSection(body, 'results', tr('sb.set.sec.results'),
       enabledShort.length ? enabledShort.join(' · ') : tr('sb.set.sum.allOff'),
       (box) => {
         for (const [key, label, after] of RESULT_KEYS) settingToggle(box, key, tr(label), after, tr(`${label}.info`));
       });
 
     // ── 5. 翻譯資料(原 popup 的建置狀態與清除快取;English 沒有中文資料可言)──
-    if (zhUi && !IS_TW) {
+    if (zhUi && !IS_TW && !LOCALE) {
       if (!state.transStatus) loadTransStatus();
       accSection(body, 'data', tr('sb.set.sec.data'), transSummary(), (box) => {
         const card = el('div', 'pmz-trans-card');
@@ -4206,7 +4254,7 @@
         UI_KEY,
       ]);
     // 點工具列圖示時背景開回「上一次的交易站」(台服 / PoE2 使用者開回自己那一站;bg/open-settings.js)
-    const tradeHome = ON_POE2_SITE ? 'trade/search/poe2' : `${IS_POE2 ? 'trade2' : 'trade'}/search`;
+    const tradeHome = ON_POE2_SITE ? `${LOCALE ? `${LOCALE}/` : ''}trade/search/poe2` : `${IS_POE2 ? 'trade2' : 'trade'}/search`;
     chrome.storage.local.set({ lastTradeUrl: `${location.origin}/${tradeHome}` }).catch(() => {});
     state.siteZh = siteZh === true;
     state.biColor = bilingualColor ?? null;
@@ -4254,7 +4302,7 @@
     } catch (_) { /* 沒有對照表:舊圖破圖而已,不影響其他功能 */ }
     // 這兩個不需要側邊欄的 UI,即使使用者把側邊欄關掉也照設定運作
     applyPseudoHighlight();
-    maybeApplyInstantBuyout();
+    if (!LOCALE) maybeApplyInstantBuyout(); // 靠中英文選項文字找下拉
     if (sidebarEnabled === false) {
       dbg('[PTM] 側邊欄已關閉,不建立面板(點工具列的擴充圖示可重新打開)');
       // 點圖示時背景會寫回 sidebarEnabled: true:就地建起來,不必重新整理

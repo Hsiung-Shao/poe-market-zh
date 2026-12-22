@@ -299,7 +299,16 @@
       return;
     } catch (_) { /* 對方的物件被凍結:退回自己掛(對方若是 const,官網仍讀對方的) */ }
   }
-  globalThis.__ = merged;
+  // 新官網的語言頁(/jp/trade/…)與英文頁同一個網域、切語言不重新載入:在語言頁上字典要「不存在」,
+  // 否則官網查 `__` 會把中文混進日文頁。官網自己寫入時照常蓋過去。
+  if (ON_POE2_SITE) {
+    Object.defineProperty(globalThis, '__', {
+      configurable: true,
+      enumerable: true,
+      get: () => (/^\/(?!en\/|en$)[a-z]{2}(\/|$)/.test(location.pathname) ? undefined : merged),
+      set: (value) => Object.defineProperty(globalThis, '__', { configurable: true, enumerable: true, writable: true, value }),
+    });
+  } else globalThis.__ = merged;
 
   // ── 畫面層替換(2026-12-07)──
   // 官網 2026-12 換掉 legacy bundle 後,搜尋面板、頂欄、按鈕也改由新前端自己的 i18n 取字,

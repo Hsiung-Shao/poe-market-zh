@@ -29,6 +29,7 @@
 // 不另開一套 MutationObserver,結果列串流時每一列都會經過那裡,多一套只是多一份成本。
 
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
   const dbg = (...a) => console.info(...a);
 

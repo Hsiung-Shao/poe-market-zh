@@ -7,6 +7,7 @@
 // 我們自己畫的元素與保留的英文原文另外排除。官網重繪改字(例:按下密語後變「Sent!」)時,
 // 監聽到文字變動再換一次。只在交易站中文化開著(ptm-ui-mode = 'zh')時動作。
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   const EXACT = {
     Verified: '已驗證',
     'Exact Price:': '定價:',

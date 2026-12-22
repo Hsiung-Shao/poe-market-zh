@@ -24,6 +24,7 @@
 //
 // ⚠ 同一個 isolated world 的 content script 共享頂層 lexical scope,整支包在 IIFE 裡。
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
   const dbg = (...a) => console.info(...a);
 

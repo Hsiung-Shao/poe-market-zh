@@ -95,6 +95,12 @@ globalThis.PMZ_GAME = PMZ_GAME;
 // ⚠ 其他 content script 各自有同一條判定當備援(results.js / sidebar.js …)。
 const PMZ_SITE = /(^|\.)pathofexile\.tw$/.test(location.hostname) ? 'tw' : 'intl';
 globalThis.PMZ_SITE = PMZ_SITE;
+// 官方語言頁(2026-12-22):舊網域是子網域(jp.pathofexile.com),PoE2 新官網是路徑(pathofexile2.com/jp/trade)。
+// 文字由官網自己提供,擴充一個字都不翻,只給書籤、歷史與下拉模糊搜尋。空字串 = 英文主站 / 台服。
+// ⚠ 同一條規則另有三份:bookmarks-model.js 的 langOf、page/stat-search.js、page/trade-data.js(MAIN world 讀不到這裡)。
+const PMZ_LANG_SUB = /^(br|ru|th|de|fr|es|jp)\.pathofexile\.com$/.exec(location.hostname)?.[1] ?? '';
+const PMZ_LANG_PATH = ON_POE2_SITE ? /^\/(?!en\/|en$)([a-z]{2})(?:\/|$)/.exec(location.pathname)?.[1] ?? '' : '';
+globalThis.PMZ_LOCALE = PMZ_LANG_SUB || PMZ_LANG_PATH;
 
 const LSCACHE_KEYS = PMZ_GAME.lscache;
 const LOCAL_UPDATED = 'ptm-local-updated'; // 舊版鍵,只保留清除用
@@ -276,7 +282,8 @@ async function main() {
   chrome.storage.local.set({ contentAliveAt: Date.now() }).catch(() => {});
   // 台服:頁面本身就是中文,這支腳本的工作(lscache 覆寫、UI 字典、觸發建置)一件都不做。
   // gamesSeen 也不記 —— 它決定背景要建哪幾款的**中文翻譯資料**,台服用不到。
-  if (PMZ_SITE === 'tw') return;
+  // 官方語言子網域同理。新官網的語言頁不在這裡擋:它和英文頁同一個網域、切語言不重新載入,資料要先備好。
+  if (PMZ_SITE === 'tw' || PMZ_LANG_SUB) return;
   markGameSeen();
 
   const K = PMZ_GAME.store;

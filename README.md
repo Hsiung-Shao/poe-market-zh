@@ -16,6 +16,9 @@ Path of Exile 國際服交易站中文化擴充,**PoE1(`pathofexile.com/trade`)�
 - **pobb.in 中文化**(選用,預設關):側邊欄 ⚙「中文化與網站」一顆開關,同意 pobb.in 權限後以 `chrome.scripting.registerContentScripts` 動態註冊 `content/site-zh.js`,
   逐行查表替換頁面文字(物品、詞綴、天賦、技能、網站介面字);聯盟名不翻。名稱表只放遠端 dict 分支(`sitenames1/2.json`),
   打開該代的頁面才下載;關掉中文化不收回權限
+- **官方語言站**(選用):書籤、歷史與下拉模糊搜尋可在 `br/ru/th/de/fr/es/jp.pathofexile.com` 使用,文字由官網提供、擴充不翻譯。
+  側邊欄 ⚙「中文化與網站」允許後由 `bg/locales.js` 動態註冊;PoE2 新官網的語言頁(`pathofexile2.com/jp/trade`)在既有網域內,直接可用。
+  搜尋編號裡是該語言的物品名,所以書籤與歷史記 `lang`,開啟時回到原語言
 - **poe.ninja 雙語**(選用,跟著「雙語對照」):poe.ninja 已有內建繁中(`/zh-tw/…`),擴充不再翻譯頁面,
   只在**角色頁**附另一種語言的小字 —— 英文頁附中文(正查)、繁中頁附英文(反查),兩邊都**不改頁面文字**。
   中英對照用同一份成對字典雙向查;同一個中文對到多個英文時不附。poe.ninja 權限與物價查詢共用,在側邊欄 ⚙「中文化與網站」可直接允許存取

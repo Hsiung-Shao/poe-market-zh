@@ -30,7 +30,14 @@
   ],
   "optional_host_permissions": [
     "https://poe.ninja/*",
-    "https://pobb.in/*"
+    "https://pobb.in/*",
+    "https://br.pathofexile.com/*",
+    "https://ru.pathofexile.com/*",
+    "https://th.pathofexile.com/*",
+    "https://de.pathofexile.com/*",
+    "https://fr.pathofexile.com/*",
+    "https://es.pathofexile.com/*",
+    "https://jp.pathofexile.com/*"
   ],
   "web_accessible_resources": [
     {
@@ -42,8 +49,7 @@
         "icons/48.png"
       ],
       "matches": [
-        "https://www.pathofexile.com/*",
-        "https://pathofexile.com/*",
+        "https://*.pathofexile.com/*",
         "https://pathofexile.tw/*",
         "https://pathofexile2.com/*"
       ]

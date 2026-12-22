@@ -29,6 +29,7 @@
 //   面板裡有選單時,沒有選單的列在同一位置補一格同寬空格(`.pmz-tier-pick-ph`),標題與 MIN/MAX
 //   才會上下對齊;功能關掉時選單與空格全部拿掉 —— 見 placeRow / ensurePlaceholder。
 (() => {
+  if (globalThis.PMZ_LOCALE) return; // 官方語言頁只提供書籤與模糊搜尋(bootstrap.js)
   // 開發診斷 log:發佈打包(tools/pack.mjs)會把下行替換為 no-op,勿改動格式
   const dbg = (...a) => console.info(...a);
 

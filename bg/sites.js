@@ -47,7 +47,7 @@ export function syncSiteScripts() {
 // 只有瀏覽器沒給權限的情況(Firefox 更新後、或使用者自己關掉網站存取)才會走到這裡:剛允許就替他重新整理。
 export const POE2_ORIGIN = 'https://pathofexile2.com/*';
 export async function reloadPoe2Tabs() {
-  const tabs = await chrome.tabs.query({ url: 'https://pathofexile2.com/trade*' }).catch(() => []);
+  const tabs = await chrome.tabs.query({ url: ['https://pathofexile2.com/trade*', 'https://pathofexile2.com/*/trade*'] }).catch(() => []);
   for (const t of tabs) chrome.tabs.reload(t.id).catch(() => {});
 }
 
