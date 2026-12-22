@@ -1406,7 +1406,10 @@ html.pmz-result-links-on .resultset .row.pmz-tour-links-row .pmz-wiki-links { di
 .pmz-bm-mark { width: 13px; height: 13px; flex: none; color: #7a6f5a; fill: #7a6f5a; fill-opacity: 0.25; }
 
 /* ── 功能導覽 2026-12-06:第一步選語言、步驟裡的「試試看」開關(content/tour.js)── */
-.pmz-tour-langs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px; }
+.pmz-tour-langs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 4px; }
+.pmz-tour-lang:not(.pmz-tour-lang-short) { grid-column: 1 / -1; }
+.pmz-tour-lang.pmz-tour-lang-short { padding: 6px 12px; }
+.pmz-tour-lang-short .pmz-tour-lang-name { font-size: 14px; }
 .pmz-tour-lang {
   display: flex;
   flex-direction: column;
@@ -1529,3 +1532,7 @@ html.pmz-off-trade :is(.pmz-rail, .pmz-panel) { display: none !important; }
   padding-left: var(--pmz-squeeze-left, 0px);
   padding-right: var(--pmz-squeeze-right, 0px);
 }
+
+/* 日文介面:各處字型清單都含微軟正黑體,漢字與標點會變成中文寫法(句號置中)→ 換日文字型。
+   body 排除:官網自己的字型不動 */
+html.pmz-lang-ja [class*="pmz-"]:not(body) { font-family: "Segoe UI", "Yu Gothic UI", Meiryo, "Hiragino Sans", sans-serif !important; }

@@ -432,9 +432,9 @@
         const name = [];
         if (nm) {
           const zh = document.createElement('span');
-          zh.textContent = (state.lang === 'en' ? nm[0] : nm[1] ?? nm[0]) ?? '';
+          zh.textContent = (state.lang !== 'zh' ? nm[0] : nm[1] ?? nm[0]) ?? '';
           name.push(zh);
-          if (state.lang !== 'en' && state.bilingual && nm[1]) {
+          if (state.lang === 'zh' && state.bilingual && nm[1]) {
             const en = document.createElement('span');
             en.className = `${PANEL}-en`;
             en.textContent = nm[0];
@@ -787,7 +787,7 @@
   }
   function applyLang(uiLang, language) {
     const ui = globalThis.PMZ_I18N?.effectiveUiLang?.(uiLang, language);
-    state.lang = ui === 'en' ? 'en' : 'zh';
+    state.lang = globalThis.PMZ_I18N?.normalize?.(ui) ?? 'zh';
   }
   let lastLang = { uiLang: undefined, language: undefined };
   try {

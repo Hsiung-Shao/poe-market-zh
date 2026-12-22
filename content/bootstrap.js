@@ -298,7 +298,7 @@ async function main() {
   // 還沒選語言(全新安裝)也不翻、不觸發建置。舊使用者更新時已補成 'zh'。
   // ⚠ 沒有 uiLang 但有 language = 329.5.9 以前的舊使用者 = 中文(與 shared/i18n.js 的
   //   effectiveUiLang 同一條規則):更新後這一頁可能搶在背景補值之前載入,不能被當成沒選語言。
-  const ui = stored.uiLang === 'zh' || stored.uiLang === 'en'
+  const ui = /^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(stored.uiLang)
     ? stored.uiLang
     : stored.language !== undefined ? 'zh' : undefined;
   const language = ui === 'zh' ? stored.language : 'us';

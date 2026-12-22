@@ -1076,7 +1076,7 @@
     // 沒有 uiLang:有 language = 舊使用者(中文);連 language 都沒有 = 新安裝還沒選 → 不翻
     // (字串表沒載入也不能讓整支結果列翻譯停擺 → 退回同一條內嵌規則)
     const ui = globalThis.PMZ_I18N?.effectiveUiLang(pre.uiLang, pre.language)
-      ?? (pre.uiLang === 'zh' || pre.uiLang === 'en' ? pre.uiLang : pre.language !== undefined ? 'zh' : undefined);
+      ?? (/^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(pre.uiLang) ? pre.uiLang : pre.language !== undefined ? 'zh' : undefined);
     globalThis.PMZ_I18N?.setLang(ui);
     state.translate = SITE !== 'tw' && ui === 'zh' && pre.language === 'zh_tw';
     if (!state.translate) {

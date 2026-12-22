@@ -34,7 +34,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // 介面語言(使用者 2026-09-21 裁定):**不自動判斷,由使用者自己選**。
   //   · 全新安裝:開交易站,由導覽第一步問語言;選好之前不建任何資料(chineseDataAllowed 要求 uiLang === 'zh')
   //   · 舊使用者更新:沒有 uiLang → 補成 'zh',行為與以前完全相同
-  if (defaults.uiLang !== 'zh' && defaults.uiLang !== 'en') {
+  if (!/^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(defaults.uiLang)) {
     if (details?.reason === 'install') {
       // 2026-12-06 起(使用者要求):不再開語言選擇頁,改成直接開交易站 —— 功能導覽(content/tour.js)
       // 第一步就問語言,物價權限也在導覽的「物價」那步用開關問,所以這裡記成問過、不另開授權頁。
@@ -77,13 +77,14 @@ chrome.permissions.onAdded?.addListener(async (added) => {
 chrome.permissions.onRemoved?.addListener(syncSites);
 chrome.permissions.onRemoved?.addListener(syncLocales);
 
-// 切到 English:把已經下載的中文資料清掉(使用者 2026-09-21 要求)。
+// 切到中文以外的語言:把已經下載的中文資料清掉(使用者 2026-09-21 要求)。
 // 掛在 storage 變更上而不是各個按鈕裡 —— popup 與側邊欄都能切,這裡一處保證都會清。
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.siteZh || changes.uiLang || changes.language || changes.bilingualMods) syncSites();
   if (!changes.uiLang) return;
-  if (changes.uiLang.newValue === 'en' && changes.uiLang.oldValue !== 'en') {
+  const notZh = (v) => /^(en|pt|ru|th|de|fr|es|ja)$/.test(v);
+  if (notZh(changes.uiLang.newValue) && !notZh(changes.uiLang.oldValue)) {
     purgeChineseData().catch((err) => console.warn('[PTM] 清除中文資料失敗:', err));
   }
 });

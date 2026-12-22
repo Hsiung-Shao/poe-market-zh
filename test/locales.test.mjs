@@ -141,3 +141,65 @@ test('只註冊已授權的語言站,收回後全部移除;不掛翻譯腳本', 
   await L.syncLocaleScripts();
   assert.equal(reg.length, 0);
 });
+
+// ── 側邊欄介面語言(2026-12-22:官方市集的各語言)──
+function i18n() {
+  const box = { console };
+  box.globalThis = box;
+  vm.createContext(box);
+  for (const f of ['shared/i18n.js', 'shared/i18n-sidebar.js', 'shared/i18n-locales.js']) vm.runInContext(read(f), box);
+  const src = read('popup/popup.js').replace(/\r/g, '');
+  const at = src.indexOf('I18N.register(') + 'I18N.register('.length;
+  box.PMZ_I18N.register(vm.runInContext(`(${src.slice(at, src.indexOf('\n});', at) + 2)})`, box));
+  return { I: box.PMZ_I18N };
+}
+const UI_LANGS = ['pt', 'ru', 'th', 'de', 'fr', 'es', 'ja'];
+
+test('七種語言的介面字串一條不缺,佔位符與英文一致', () => {
+  const box = { PMZ_I18N: { addLocale: (id, load) => { got[id] = load(); } } };
+  const got = {};
+  box.globalThis = box;
+  vm.runInNewContext(read('shared/i18n-locales.js'), box);
+  const { en } = i18n().I.tables;
+  // 語言選擇的標題刻意雙語、zh / en 兩顆按鈕的說明各用自己的語言
+  const keys = Object.keys(en).filter((k) => !/^sb\.tour\.lang\.(title|zh|en)$/.test(k));
+  const ph = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  assert.deepEqual(Object.keys(got).sort(), [...UI_LANGS].sort());
+  for (const l of UI_LANGS) {
+    assert.deepEqual(keys.filter((k) => !got[l][k]), [], `${l} 缺字`);
+    assert.deepEqual(Object.keys(got[l]).filter((k) => !(k in en)), [], `${l} 多餘的鍵`);
+    assert.deepEqual(keys.filter((k) => ph(got[l][k]) !== ph(en[k])), [], `${l} 佔位符`);
+  }
+});
+
+test('切換語言拿到該語言文字;後來才登記的英文鍵也有後援', () => {
+  const { I } = i18n();
+  I.setLang('de');
+  assert.notEqual(I.t('sb.tab.settings'), I.tables.en['sb.tab.settings']);
+  I.register({ zh: { 'x.new': '新' }, en: { 'x.new': 'New' } });
+  assert.equal(I.t('x.new'), 'New');
+  I.setLang('zh');
+  assert.equal(I.t('x.new'), '新');
+});
+
+test('選其他語言:不翻譯、不建中文資料;沒有 uiLang 的舊使用者仍是中文', async () => {
+  const { I } = i18n();
+  assert.equal(I.langs().filter((l) => l.translatesSite).map((l) => l.id).join(), 'zh');
+  assert.equal(I.effectiveUiLang(undefined, 'zh_tw'), 'zh');
+  for (const l of UI_LANGS) assert.equal(I.effectiveUiLang(l, 'zh_tw'), l);
+  // 內嵌在各檔的同一條規則(讀不到 i18n.js)都要認得全部語言,否則會被當成舊使用者而翻成中文
+  for (const f of ['background.js', 'bg/translation.js', 'content/bootstrap.js', 'content/site-zh.js', 'content/results.js', 'content/result-links.js']) {
+    const m = /\/\^\(([a-z|]+)\)\$\/\.test\([\w.]*uiLang\)/.exec(read(f));
+    assert.ok(m, f);
+    assert.deepEqual(m[1].split('|').sort(), Array.from(I.langs(), (l) => l.id).sort(), f);
+  }
+});
+
+test('字串檔在用得到的地方都有載入', () => {
+  for (const e of manifest.content_scripts) {
+    if (e.js.includes('shared/i18n-sidebar.js')) assert.ok(e.js.indexOf('shared/i18n-locales.js') > e.js.indexOf('shared/i18n.js'));
+  }
+  assert.ok(manifest.content_scripts.some((e) => e.js.includes('shared/i18n-locales.js')));
+  assert.match(read('popup/popup.html'), /i18n-locales\.js/);
+  assert.match(read('bg/locales.js'), /i18n-locales\.js/);
+});

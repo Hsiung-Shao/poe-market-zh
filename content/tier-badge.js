@@ -327,9 +327,9 @@
   }
   function applyLang(uiLang, language) {
     const ui = globalThis.PMZ_I18N?.effectiveUiLang?.(uiLang, language);
-    state.lang = ui === 'en' ? 'en' : 'zh';
+    state.lang = globalThis.PMZ_I18N?.normalize?.(ui) ?? 'zh';
     // 徽章固定寬依語言不同(英文「T10 HIGH」較寬),寬度寫在 content/sidebar.css 的 --pmz-badge-w
-    document.documentElement.classList.toggle(EN_CLASS, state.lang === 'en');
+    document.documentElement.classList.toggle(EN_CLASS, state.lang !== 'zh');
   }
   let lastLang = { uiLang: undefined, language: undefined };
   try {

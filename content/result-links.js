@@ -182,7 +182,7 @@
   const lang = { uiLang: undefined, language: undefined };
   function applyLang() {
     const ui = globalThis.PMZ_I18N?.effectiveUiLang(lang.uiLang, lang.language)
-      ?? (lang.uiLang === 'zh' || lang.uiLang === 'en' ? lang.uiLang : lang.language !== undefined ? 'zh' : undefined);
+      ?? (/^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(lang.uiLang) ? lang.uiLang : lang.language !== undefined ? 'zh' : undefined);
     poedbLang = ui === 'zh' && lang.language === 'zh_tw' ? 'tw' : 'us';
   }
   try {

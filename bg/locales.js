@@ -13,7 +13,7 @@ const SCRIPTS = [
   { id: 'pmz-lang-boot', js: ['content/bootstrap.js'], runAt: 'document_start' },
   {
     id: 'pmz-lang-sidebar',
-    js: ['shared/i18n.js', 'shared/i18n-sidebar.js', 'shared/bi-style.js', 'content/bookmarks-model.js',
+    js: ['shared/i18n.js', 'shared/i18n-sidebar.js', 'shared/i18n-locales.js', 'shared/bi-style.js', 'content/bookmarks-model.js',
       'content/bulk-model.js', 'content/pob-import.js', 'content/sidebar.js'],
     css: ['content/sidebar.css'],
     runAt: 'document_end',

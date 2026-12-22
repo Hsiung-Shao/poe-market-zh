@@ -143,6 +143,7 @@
       "js": [
         "shared/i18n.js",
         "shared/i18n-sidebar.js",
+        "shared/i18n-locales.js",
         "shared/bi-style.js",
         "content/bookmarks-model.js",
         "content/bulk-model.js",

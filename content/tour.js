@@ -459,7 +459,7 @@
     const got = await chrome.storage.local.get(['uiLang', 'language', 'sidebarEnabled', 'settings']);
     const eff = I18N?.effectiveUiLang(got.uiLang, got.language);
     const langChosen = I18N ? I18N.isChosen(eff) : true;
-    const ui = eff === 'en' ? 'en' : 'zh';
+    const ui = I18N?.normalize(eff) ?? 'zh';
     I18N?.setLang(ui); // 側邊欄關掉時 sidebar.js 仍會先設語言;這裡再設一次不會有差
     const api = globalThis.__pmzSidebarApi ?? null;
     const translate = (got.language ?? 'zh_tw') === 'zh_tw';
@@ -772,7 +772,11 @@
       b.type = 'button';
       b.dataset.lang = l.id;
       b.setAttribute('aria-pressed', String(cur === l.id));
-      b.append(el('span', 'pmz-tour-lang-name', l.name), el('span', 'pmz-tour-lang-desc', tr(`sb.tour.lang.${l.id}`)));
+      b.appendChild(el('span', 'pmz-tour-lang-name', l.name));
+      // 說明只有中文(會翻交易站)與 English 有;其他語言只寫名稱,排成兩欄
+      const desc = I18N.tables.en[`sb.tour.lang.${l.id}`];
+      if (desc) b.appendChild(el('span', 'pmz-tour-lang-desc', desc));
+      else b.classList.add('pmz-tour-lang-short');
       b.addEventListener('click', () => pickLang(l.id).catch((err) => console.warn('[PTM] 導覽選語言失敗:', err)));
       box.appendChild(b);
     }

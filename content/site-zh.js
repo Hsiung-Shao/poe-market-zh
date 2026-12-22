@@ -1346,7 +1346,7 @@
   // pobb.in 看 siteZh;poe.ninja 看雙語(bilingualMods,與交易站共用)
   async function shouldRun() {
     const { siteZh, bilingualMods, language, uiLang } = await chrome.storage.local.get(['siteZh', 'bilingualMods', 'language', 'uiLang']);
-    const ui = uiLang === 'zh' || uiLang === 'en' ? uiLang : language !== undefined ? 'zh' : undefined;
+    const ui = /^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(uiLang) ? uiLang : language !== undefined ? 'zh' : undefined;
     const on = SITE === 'ninja' ? bilingualMods === true : siteZh === true;
     return on && ui === 'zh' && (language ?? 'zh_tw') === 'zh_tw';
   }

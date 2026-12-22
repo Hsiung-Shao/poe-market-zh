@@ -181,6 +181,7 @@
     state.uiLangChosen = globalThis.PMZ_I18N.isChosen(v);
     state.uiLang = globalThis.PMZ_I18N.normalize(v);
     globalThis.PMZ_I18N.setLang(state.uiLang);
+    document.documentElement.classList.toggle('pmz-lang-ja', state.uiLang === 'ja'); // 日文字型(sidebar.css)
     state.itemMap = null;
     if (panel) applyShellText();
   }

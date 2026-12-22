@@ -1084,7 +1084,7 @@ export function buildTranslation(game = 'poe1') {
 export async function chineseDataAllowed() {
   const { language, uiLang } = await chrome.storage.local.get(['language', 'uiLang']);
   // 與 shared/i18n.js 的 effectiveUiLang 同一條規則:沒有 uiLang 但有 language = 舊使用者 = 中文
-  const ui = uiLang === 'zh' || uiLang === 'en' ? uiLang : language !== undefined ? 'zh' : undefined;
+  const ui = /^(zh|en|pt|ru|th|de|fr|es|ja)$/.test(uiLang) ? uiLang : language !== undefined ? 'zh' : undefined;
   return ui === 'zh' && (language ?? 'zh_tw') === 'zh_tw';
 }
 

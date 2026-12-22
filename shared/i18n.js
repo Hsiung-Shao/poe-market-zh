@@ -1,10 +1,10 @@
 // 擴充**自己的介面**語言(側邊欄、popup、對話框、提示)。與「交易站要不要翻成中文」
-// 是兩件事:那個由 `language`(zh_tw / us)管,這裡由 `uiLang`(zh / en)管。
-// `uiLang = 'en'` 時一律不翻交易站、不載任何中文資料(見 bg/translation.js 的守門)。
+// 是兩件事:那個由 `language`(zh_tw / us)管,這裡由 `uiLang`(zh / en / 其他語言)管。
+// `uiLang` 不是 zh 時一律不翻交易站、不載任何中文資料(見 bg/translation.js 的守門)。
 //
 // 純 script、不用 import:content script(isolated world, document_end)、popup 的
 // <script>、Service Worker 的 side-effect import 三邊共用同一份。
-// 字串表由各模組以 `PMZ_I18N.register({ zh:{…}, en:{…} })` 登記,
+// 字串表由各模組以 `PMZ_I18N.register({ zh:{…}, en:{…} })` 登記,其餘語言在 shared/i18n-locales.js,
 // tools/verify-i18n.mjs 鎖住兩邊鍵完全對等、en 表零 CJK。
 (() => {
   const g = globalThis;
@@ -18,16 +18,40 @@
   const LANGS = [
     { id: 'zh', name: '中文', html: 'zh-Hant', translatesSite: true },
     { id: 'en', name: 'English', html: 'en', translatesSite: false },
+    // 2026-12-22 使用者要求:側邊欄支援官方市集的各語言。字串在 shared/i18n-locales.js
+    { id: 'pt', name: 'Português', html: 'pt-BR', translatesSite: false },
+    { id: 'ru', name: 'Русский', html: 'ru', translatesSite: false },
+    { id: 'th', name: 'ไทย', html: 'th', translatesSite: false },
+    { id: 'de', name: 'Deutsch', html: 'de', translatesSite: false },
+    { id: 'fr', name: 'Français', html: 'fr', translatesSite: false },
+    { id: 'es', name: 'Español', html: 'es', translatesSite: false },
+    { id: 'ja', name: '日本語', html: 'ja', translatesSite: false },
   ];
   const LANG_IDS = LANGS.map((l) => l.id);
-  const tables = Object.fromEntries(LANG_IDS.map((id) => [id, {}]));
+  // 中文、English 由各模組 register;其餘語言整包放 i18n-locales.js,**用到那個語言才展開**
+  // (多數使用者只用一種,不必每頁都建七份字串表)。缺字補英文。
+  const tables = { zh: {}, en: {} };
+  const locales = {};
+  const built = {};
+  for (const id of LANG_IDS) {
+    if (tables[id]) continue;
+    Object.defineProperty(tables, id, {
+      enumerable: true,
+      get: () => (built[id] ??= { ...tables.en, ...locales[id]?.() }),
+    });
+  }
+  function addLocale(id, load) {
+    locales[id] = load;
+    delete built[id];
+  }
   let lang = 'zh';
 
   // 不認得的值(含還沒選)一律當中文顯示
   const normalize = (v) => (LANG_IDS.includes(v) ? v : 'zh');
 
   function register(t) {
-    for (const l of LANG_IDS) Object.assign(tables[l], t?.[l] ?? {});
+    for (const l of ['zh', 'en']) Object.assign(tables[l], t?.[l] ?? {});
+    for (const id of Object.keys(built)) delete built[id]; // 英文後援變了,重新展開
   }
 
   // 缺字時回鍵名而不是退回中文:英文使用者看到一串中文比看到鍵名更糟,
@@ -51,6 +75,7 @@
 
   g.PMZ_I18N = {
     register,
+    addLocale,
     t,
     setLang: (v) => { lang = normalize(v); },
     getLang: () => lang,
