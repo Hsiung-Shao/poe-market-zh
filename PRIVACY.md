@@ -1,10 +1,10 @@
 # Poe Market Zh 隱私權政策 / Privacy Policy
 
-最後更新:2026-12-22
+最後更新:2026-12-23
 
 ## 中文
 
-**Poe Market Zh**(以下稱「本擴充」)是 Path of Exile 官方交易站的輔助瀏覽器擴充,支援國際服(pathofexile.com 與 PoE2 新官網 pathofexile2.com)與台服(pathofexile.tw)的 PoE1(/trade)與 PoE2(/trade2):提供搜尋書籤側邊欄、詞綴篩選按鈕與 Path of Building 匯入,並可選擇把國際服交易站介面在地化為繁體中文;另可選擇把 pobb.in 的頁面文字顯示為繁體中文,以及在 poe.ninja 的角色頁附上中英對照。擴充介面可選中文或 English。
+**Poe Market Zh**(以下稱「本擴充」)是 Path of Exile 官方交易站的輔助瀏覽器擴充,支援國際服(pathofexile.com 與 PoE2 新官網 pathofexile2.com)與台服(pathofexile.tw)的 PoE1(/trade)與 PoE2(/trade2):提供搜尋書籤側邊欄、詞綴篩選按鈕與 Path of Building 匯入,並可選擇把國際服交易站介面在地化為繁體中文;另可選擇把 pobb.in 的頁面文字顯示為繁體中文,以及在 poe.ninja 的角色頁附上中英對照。擴充介面可選繁體中文、English 與葡、俄、泰、德、法、西、日文;只有選中文時才會翻譯網頁內容。
 
 ### 資料收集
 本擴充**不會將任何使用者資料傳送給開發者或第三方**,包括但不限於:瀏覽紀錄、搜尋內容、帳號資訊、遊戲資料、裝置識別碼。本擴充不含任何分析、追蹤或廣告元件。
@@ -13,8 +13,8 @@
 以下資料只存在使用者瀏覽器的本機儲存空間(瀏覽器提供給擴充的 storage 區域),不會離開使用者的裝置:
 
 - 介面語言與交易站翻譯的偏好設定
-- 翻譯資料(詞綴/物品名對照表,只在介面選中文時下載;切到 English 時會清除)
-- pobb.in 中文化與 poe.ninja 雙語用的名稱資料(只在開啟該功能且打開該網站時下載;切到 English 時會清除)
+- 翻譯資料(詞綴/物品名對照表,只在介面選中文時下載;切到其他語言時會清除)
+- pobb.in 中文化與 poe.ninja 雙語用的名稱資料(只在開啟該功能且打開該網站時下載;切到其他語言時會清除)
 - Path of Building 匯入用的官方英文詞綴清單
 - 篩選列詞綴階級選單用的詞綴階級表(只有官方詞綴代碼與數值;只在開著這個功能且打開交易站時下載)
 - 使用者自行建立或匯入的搜尋書籤與資料夾
@@ -26,7 +26,7 @@
 ### 對外連線
 本擴充僅為**取得公開資料**發出網路請求,對象限於:
 
-- `pathofexile.com` / `pathofexile.tw`:Grinding Gear Games 官方公開 trade data API(取得英文與繁體中文的介面資料、Path of Building 匯入用的詞綴代碼)。介面選 English 時不連線台服 API。
+- `pathofexile.com` / `pathofexile.tw`:Grinding Gear Games 官方公開 trade data API(取得英文與繁體中文的介面資料、Path of Building 匯入用的詞綴代碼)。介面選中文以外的語言時不連線台服 API。
 - `raw.githubusercontent.com`:本擴充線上更新的翻譯資料與官方資料的公開快照(本專案自己的 dict 分支)
 - `poe.ninja`:**選用功能**。僅在使用者明確授權後,為「物價查詢」讀取其公開的通貨價格資料,以及在「poe.ninja 雙語」開啟時讀取其公開的聯盟清單(讓聯盟名維持英文);未授權時完全不會對其發出任何請求。價格資料來源於畫面上另有標示。
 - `web.poecdn.com`(Grinding Gear Games 官方圖片 CDN)與 `www.poewiki.net`:僅在顯示書籤資料夾圖示或開啟圖示選擇器時,載入公開的遊戲物品圖與職業圖。
@@ -55,7 +55,7 @@
 
 ## English
 
-**Poe Market Zh** ("the Extension") is a browser extension for the official Path of Exile trade site. It works on the international (pathofexile.com and the new PoE2 site pathofexile2.com) and Taiwan (pathofexile.tw) trade sites for PoE1 (/trade) and PoE2 (/trade2), adding a search bookmarks sidebar, mod filter buttons and Path of Building import, and can optionally localize the international trade site into Traditional Chinese. It can also optionally show the text of pobb.in pages in Traditional Chinese, and add a Chinese / English reference line on poe.ninja character pages. The Extension's own interface is available in English or Chinese.
+**Poe Market Zh** ("the Extension") is a browser extension for the official Path of Exile trade site. It works on the international (pathofexile.com and the new PoE2 site pathofexile2.com) and Taiwan (pathofexile.tw) trade sites for PoE1 (/trade) and PoE2 (/trade2), adding a search bookmarks sidebar, mod filter buttons and Path of Building import, and can optionally localize the international trade site into Traditional Chinese. It can also optionally show the text of pobb.in pages in Traditional Chinese, and add a Chinese / English reference line on poe.ninja character pages. The Extension's own interface is available in English, Traditional Chinese, Portuguese, Russian, Thai, German, French, Spanish and Japanese; web pages are translated only when Chinese is selected.
 
 ### Data Collection
 The Extension does **not send any user data to the developer or to third parties**, including but not limited to browsing history, search queries, account information, game data, or device identifiers. It contains no analytics, tracking, or advertising components.
@@ -64,8 +64,8 @@ The Extension does **not send any user data to the developer or to third parties
 The following data is kept only in the browser's local storage (the browser's extension storage area) and never leaves the user's device:
 
 - Interface language and trade-site translation preferences
-- Translation data (stat/item mapping tables; downloaded only when the interface is set to Chinese and removed when switching to English)
-- Name data for the pobb.in localization and the poe.ninja bilingual display (downloaded only when that feature is on and the site is opened; removed when switching to English)
+- Translation data (stat/item mapping tables; downloaded only when the interface is set to Chinese and removed when switching to any other language)
+- Name data for the pobb.in localization and the poe.ninja bilingual display (downloaded only when that feature is on and the site is opened; removed when switching to any other language)
 - The official English stat list used by Path of Building import
 - Mod tier tables for the stat-filter tier picker (official stat IDs and numbers only; downloaded only when that feature is on and the trade site is opened)
 - Search bookmarks and folders the user creates or imports
@@ -77,7 +77,7 @@ Bookmarks and search history can be cleared from the sidebar at any time, or exp
 ### Network Requests
 The Extension makes network requests solely to **fetch publicly available data** from:
 
-- `pathofexile.com` / `pathofexile.tw` — official public trade data APIs by Grinding Gear Games (interface data in English and Traditional Chinese, and stat IDs for Path of Building import). The Taiwan API is not contacted when the interface is set to English.
+- `pathofexile.com` / `pathofexile.tw` — official public trade data APIs by Grinding Gear Games (interface data in English and Traditional Chinese, and stat IDs for Path of Building import). The Taiwan API is not contacted unless the interface is set to Chinese.
 - `raw.githubusercontent.com` — the Extension's own online translation updates and public snapshots of the official data (this project's dict branch)
 - `poe.ninja` — **optional**. Only after the user explicitly grants permission: public currency prices for the sidebar's price lookup, and the public league list while the poe.ninja bilingual display is on (so league names stay in English); with no permission granted, no request is ever made to it. The price data source is also credited in the UI.
 - `web.poecdn.com` (Grinding Gear Games' official image CDN) and `www.poewiki.net` — only to load public game item and class images when bookmark folder icons are shown or the icon picker is open.
