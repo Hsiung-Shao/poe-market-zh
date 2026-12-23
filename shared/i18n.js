@@ -40,11 +40,22 @@
       get: () => (built[id] ??= { ...tables.en, ...locales[id]?.() }),
     });
   }
+  let lang = 'zh';
+  // 換語言時要更新「已經畫在頁面上的字」的地方(結果列按鈕的提示等)在這裡登記;
+  // 自己會整個重畫的(側邊欄、徽章)不必
+  const listeners = new Set();
+  const notify = () => { for (const fn of listeners) fn(lang); };
   function addLocale(id, load) {
     locales[id] = load;
     delete built[id];
+    if (id === lang) notify(); // 字串檔比結果列晚載入:補上剛才先用英文後援的字
   }
-  let lang = 'zh';
+  function setLang(v) {
+    const next = normalize(v);
+    if (next === lang) return;
+    lang = next;
+    notify();
+  }
 
   // 不認得的值(含還沒選)一律當中文顯示
   const normalize = (v) => (LANG_IDS.includes(v) ? v : 'zh');
@@ -77,7 +88,8 @@
     register,
     addLocale,
     t,
-    setLang: (v) => { lang = normalize(v); },
+    setLang,
+    onLang: (fn) => { listeners.add(fn); },
     getLang: () => lang,
     normalize,
     isChosen,

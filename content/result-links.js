@@ -120,6 +120,13 @@
     return btn;
   }
 
+  // 切換介面語言時,已經掛上的鈕也換提示
+  globalThis.PMZ_I18N?.onLang?.(() => {
+    for (const b of document.querySelectorAll('.pmz-link')) {
+      b.title = t(b.classList.contains('pmz-link-wiki') ? 'links.wiki' : 'links.poedb');
+    }
+  });
+
   // 補一列;不是傳奇 / 寶石、或找不到插入點就什麼都不做(JSON 晚到時會再來一次)
   function linkRow(row) {
     if (row.querySelector(`.${WRAP_CLASS}`)) return 0; // 節點還在 = 補過了(官網重繪換掉節點就會再補)

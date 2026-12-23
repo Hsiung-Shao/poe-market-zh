@@ -57,6 +57,83 @@ test('U6 中文模式照舊掛 `__` 字典(舊版前端與其他頁面仍會讀)
   assert.equal(sb.__.Search, '搜尋');
 });
 
+// ── 語言切換:開頁時的開關可能過時,以 bootstrap 的通知為準 ──
+// 最小的假畫面:<body> 底下幾個文字節點與一個帶 placeholder 的輸入框
+function loadPage({ mode = null, hostname = 'pathofexile2.com', pathname = '/trade/search/poe2/Standard' } = {}) {
+  const store = {};
+  if (mode) store['ptm-ui-mode'] = mode;
+  const el = { tagName: 'DIV', closest: () => null };
+  const texts = ['Search', 'Clear', 'Doom Chant'].map((nodeValue) => ({ nodeType: 3, nodeValue, parentElement: el }));
+  const input = { attrs: { placeholder: 'Search Items' }, closest: () => null, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; } };
+  const body = { nodeType: 1, hasAttribute: () => false, querySelectorAll: () => [input] };
+  const listeners = [];
+  const observers = new Set();
+  const sandbox = {
+    location: { hostname, pathname }, NodeFilter: { SHOW_TEXT: 4 },
+    localStorage: { getItem: (k) => store[k] ?? null },
+    document: { body, documentElement: {}, createTreeWalker: () => { let i = 0; return { nextNode: () => texts[i++] ?? null }; } },
+    MutationObserver: class { observe() { observers.add(this); } disconnect() { observers.delete(this); } },
+    addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  vm.runInNewContext(UI, sandbox, { filename: 'page/ui-strings.js' });
+  const source = vm.runInContext('window', sandbox); // vm 裡的 window 是 context 的 global,不是外面這個物件
+  const tell = (state) => listeners.forEach((fn) => fn({ source, data: { __pmz: 'tradeData', state } }));
+  const shown = () => [...texts.map((t) => t.nodeValue), input.attrs.placeholder];
+  return { sandbox, tell, shown, texts, observers };
+}
+const EN = ['Search', 'Clear', 'Doom Chant', 'Search Items'];
+const ZH = ['搜尋', '清除', 'Doom Chant', '搜尋物品'];
+
+test('S1 還沒選過語言(開關沒有值):頁面維持官方原文,說不翻也不動', () => {
+  const p = loadPage();
+  assert.deepEqual(p.shown(), EN);
+  assert.equal(p.sandbox.__, undefined);
+  p.tell('en');
+  assert.deepEqual(p.shown(), EN);
+  assert.equal(p.observers.size, 0);
+});
+
+test('S2 中文使用者第一次開這個網域(開關沒有值):正在建資料或就緒時就換成中文', () => {
+  for (const state of ['building', 'ready']) {
+    const p = loadPage();
+    p.tell(state);
+    assert.deepEqual(p.shown(), ZH, state);
+    assert.equal(p.sandbox.__.Search, '搜尋');
+    assert.equal(p.observers.size, 1);
+  }
+});
+
+test('S3 剛從中文切到其他語言(開關還留著 zh):已經換掉的字還原、字典拿掉、不再監聽', () => {
+  for (const pathname of ['/trade/search/poe2/Standard', '/trade']) {
+    const p = loadPage({ mode: 'zh', pathname });
+    assert.deepEqual(p.shown(), ZH);
+    p.tell('en');
+    assert.deepEqual(p.shown(), EN);
+    assert.equal(p.sandbox.__, undefined);
+    assert.equal(p.sandbox.__pmzUiDom, undefined);
+    assert.equal(p.observers.size, 0);
+  }
+});
+
+test('S4 還原時不蓋掉官網已經改過的字', () => {
+  const p = loadPage({ mode: 'zh' });
+  p.texts[0].nodeValue = 'Searching…';
+  p.tell('en');
+  assert.deepEqual(p.shown(), ['Searching…', ...EN.slice(1)]);
+});
+
+test('S5 中文介面照舊:開頁就換,就緒或沒有結論(none)都不變回英文', () => {
+  for (const state of ['ready', 'none']) {
+    const p = loadPage({ mode: 'zh' });
+    assert.deepEqual(p.shown(), ZH);
+    p.tell(state);
+    assert.deepEqual(p.shown(), ZH, state);
+    assert.equal(p.observers.size, 1);
+  }
+});
+
 test('R1 結果數「10000+ matched」也換成中文', () => {
   const sandbox = { location: { pathname: '/trade/search/Standard' }, localStorage: { getItem: () => 'zh' }, document: {} };
   vm.runInNewContext(RES, sandbox, { filename: 'content/result-ui.js' });

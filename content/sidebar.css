@@ -1132,7 +1132,7 @@ html.pmz-hide-tier-picker .pmz-tier-pick-ph { display: none; }
 /* 欄名與每一列用同一組欄寬:T 44 | 名稱 120 | 等級 40 | 範圍(剩下) */
 .pmz-tier-pick-panel-cols,
 .pmz-tier-pick-panel-row { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
-.pmz-tier-pick-panel-cols { min-height: 26px; border-bottom: 1px solid #33291d; font-size: 11px; color: #8a7f68; letter-spacing: .4px; }
+.pmz-tier-pick-panel-cols { min-height: 26px; border-bottom: 1px solid #33291d; font-size: 11px; color: #8a7f68; }
 .pmz-tier-pick-panel-col-t, .pmz-tier-pick-panel-t { flex: 0 0 44px; }
 .pmz-tier-pick-panel-col-name, .pmz-tier-pick-panel-name { flex: 0 0 120px; min-width: 0; }
 .pmz-tier-pick-panel-col-lvl, .pmz-tier-pick-panel-lvl { flex: 0 0 40px; text-align: right; }

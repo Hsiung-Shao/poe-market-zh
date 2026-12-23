@@ -182,6 +182,28 @@ test('切換語言拿到該語言文字;後來才登記的英文鍵也有後援'
   assert.equal(I.t('x.new'), '新');
 });
 
+test('切換語言時通知已經畫好的地方;同一個語言不重複通知,字串檔晚到也補通知', () => {
+  const { I } = i18n();
+  const seen = [];
+  I.onLang((l) => seen.push(`${l}:${I.t('modrow.addPlain')}`));
+  I.setLang('de');
+  I.setLang('de');
+  I.setLang('en');
+  assert.deepEqual(seen, [`de:${I.tables.de['modrow.addPlain']}`, `en:${I.tables.en['modrow.addPlain']}`]);
+  I.addLocale('ja', () => ({}));
+  assert.equal(seen.length, 2);
+  I.addLocale('en', () => ({}));
+  assert.equal(seen.length, 3);
+});
+
+test('詞綴階級的用字與遊戲內一致(遊戲檔 ModDescriptionLineTierLevel)', () => {
+  const { tables } = i18n().I;
+  const official = { pt: 'Categoria', ru: 'Ранг', th: 'อันดับ', de: 'Level', fr: 'Palier', es: 'Grado', ja: 'ティア' };
+  for (const [l, word] of Object.entries(official)) assert.equal(tables[l]['tierpick.col.tier'], word, l);
+  // 德文的 Rang 是另一個欄位(ModDescriptionLineRank),不能拿來稱呼階級
+  assert.deepEqual(Object.entries(tables.de).filter(([, v]) => /\b(Rang|Ränge)/.test(v)).map(([k]) => k), []);
+});
+
 test('選其他語言:不翻譯、不建中文資料;沒有 uiLang 的舊使用者仍是中文', async () => {
   const { I } = i18n();
   assert.equal(I.langs().filter((l) => l.translatesSite).map((l) => l.id).join(), 'zh');

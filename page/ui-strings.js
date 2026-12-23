@@ -245,7 +245,9 @@
   //   不是官方用語」的譯文,那比留英文更難發現。發現一條加一條,附上出處。
   const poe2Overrides = {};
 
-  let mode = 'zh';
+  // 開關還沒有值 = 第一次開這個網域:可能是全新安裝、還沒選語言,也可能是其他語言的介面,先當「不翻」;
+  // 中文使用者會在 bootstrap 說 building / ready 時補上(2026-12-23 前預設 zh,還沒選語言的頁面會變成半中半英)。
+  let mode = 'en';
   let merged = dict;
   let extraRaw = null;
   // PoE2 新官網(pathofexile2.com)整站是一個單頁應用,腳本掛全站;只在交易頁換字,其他頁不動
@@ -256,7 +258,7 @@
     || ON_POE2_SITE;
   const EXTRA_KEY = isPoe2Page ? 'ptm-ui-extra2' : 'ptm-ui-extra';
   try {
-    mode = localStorage.getItem('ptm-ui-mode') || 'zh';
+    mode = localStorage.getItem('ptm-ui-mode') === 'zh' ? 'zh' : 'en';
     // ⚠ **本檔不得依賴其他 content script 先跑過**(見 content/bootstrap.js 的警語):
     //   isolated world 的 document_start 讀不到別的檔設的 globalThis。這裡只需要
     //   「哪一款遊戲 + 該用哪個鍵」,所以自己判就好。
@@ -269,46 +271,81 @@
     merged = { ...base, ...extra };
   } catch (_) { /* localStorage 不可用或字典資料損毀時,退回自寫字典 */ }
 
-  // 上面讀的是「上一次開頁」留下的開關與字典。剛從 English 切回中文、或第一次開這一款時,
-  // content/bootstrap.js 晚一步才寫好 → 等它說 ready 再補上,不必重新整理(2026-12-12)。
+  // 上面讀的是「上一次開頁」留下的開關與字典,可能已經過時,以 content/bootstrap.js 說的為準(2026-12-12 / 12-23):
+  //   building / ready → 這一頁是中文:還沒開就現在開,字典有新的就補上,不必重新整理
+  //   en               → 這一頁不翻(剛從中文切到其他語言、還沒選語言):已經換掉的字還原
+  //   none             → 沒有結論,照上一次的開關
+  let layer = null; // 畫面層替換;null = 沒開
+  let uninstallDict = null;
+  function turnOn() {
+    mode = 'zh';
+    layer = startDomLayer(merged);
+    uninstallDict = installDict(merged);
+  }
+  function turnOff() {
+    mode = 'en';
+    layer?.stop();
+    uninstallDict?.();
+    layer = uninstallDict = null;
+  }
   globalThis.addEventListener?.('message', (e) => {
-    if (e.source !== globalThis.window || e.data?.__pmz !== 'tradeData' || e.data.state !== 'ready') return;
+    if (e.source !== globalThis.window || e.data?.__pmz !== 'tradeData') return;
+    const { state } = e.data;
+    if (state === 'en') {
+      if (mode === 'zh') turnOff();
+      return;
+    }
+    if (state !== 'ready' && state !== 'building') return;
+    let fresh = false;
     try {
       const raw = localStorage.getItem(EXTRA_KEY);
       if (raw !== extraRaw) {
         extraRaw = raw;
         Object.assign(merged, JSON.parse(raw ?? '{}')); // 就地補:畫面層與 `__` 拿的是同一個物件
-      } else if (mode !== 'en') return;
+        fresh = true;
+      }
     } catch (_) { /* 字典壞掉就用手上這份 */ }
-    if (mode === 'en') {
-      mode = 'zh';
-      startDomLayer(merged);
-    } else if (document.body) globalThis.__pmzUiDom?.apply(document.body);
+    if (mode === 'en') turnOn();
+    else if (fresh && document.body) layer?.apply(document.body);
+    layer?.confirm();
   });
 
-  // English:不提供任何字典(官網 translate() 查不到就用原文);別人放的 `__` 也不動
-  if (mode === 'en') return;
-  startDomLayer(merged);
-  let existing = null;
-  try {
-    existing = __; // 裸識別字:別的腳本的全域 const / 屬性都讀得到
-  } catch (_) { /* 沒有人宣告過 */ }
-  if (existing && typeof existing === 'object') {
+  // 不翻的語言不提供任何字典(官網 translate() 查不到就用原文);別人放的 `__` 也不動
+  if (mode === 'zh') turnOn();
+
+  // 掛上官網讀的 `__`,回傳「拿掉」的函式
+  function installDict(words) {
+    let existing = null;
     try {
-      Object.assign(existing, merged);
-      return;
-    } catch (_) { /* 對方的物件被凍結:退回自己掛(對方若是 const,官網仍讀對方的) */ }
+      existing = __; // 裸識別字:別的腳本的全域 const / 屬性都讀得到
+    } catch (_) { /* 沒有人宣告過 */ }
+    if (existing && typeof existing === 'object') {
+      try {
+        const before = { ...existing };
+        Object.assign(existing, words);
+        return () => {
+          for (const k of Object.keys(words)) {
+            if (k in before) existing[k] = before[k];
+            else delete existing[k];
+          }
+        };
+      } catch (_) { /* 對方的物件被凍結:退回自己掛(對方若是 const,官網仍讀對方的) */ }
+    }
+    // 新官網的語言頁(/jp/trade/…)與英文頁同一個網域、切語言不重新載入:在語言頁上字典要「不存在」,
+    // 否則官網查 `__` 會把中文混進日文頁。官網自己寫入時照常蓋過去。
+    if (ON_POE2_SITE) {
+      const get = () => (/^\/(?!en\/|en$)[a-z]{2}(\/|$)/.test(location.pathname) ? undefined : words);
+      Object.defineProperty(globalThis, '__', {
+        configurable: true,
+        enumerable: true,
+        get,
+        set: (value) => Object.defineProperty(globalThis, '__', { configurable: true, enumerable: true, writable: true, value }),
+      });
+      return () => { if (Object.getOwnPropertyDescriptor(globalThis, '__')?.get === get) delete globalThis.__; };
+    }
+    globalThis.__ = words;
+    return () => { if (globalThis.__ === words) delete globalThis.__; };
   }
-  // 新官網的語言頁(/jp/trade/…)與英文頁同一個網域、切語言不重新載入:在語言頁上字典要「不存在」,
-  // 否則官網查 `__` 會把中文混進日文頁。官網自己寫入時照常蓋過去。
-  if (ON_POE2_SITE) {
-    Object.defineProperty(globalThis, '__', {
-      configurable: true,
-      enumerable: true,
-      get: () => (/^\/(?!en\/|en$)[a-z]{2}(\/|$)/.test(location.pathname) ? undefined : merged),
-      set: (value) => Object.defineProperty(globalThis, '__', { configurable: true, enumerable: true, writable: true, value }),
-    });
-  } else globalThis.__ = merged;
 
   // ── 畫面層替換(2026-12-07)──
   // 官網 2026-12 換掉 legacy bundle 後,搜尋面板、頂欄、按鈕也改由新前端自己的 i18n 取字,
@@ -319,10 +356,15 @@
   //   - 結果列(.resultset)與物品卡交給 content/result-ui.js(它有自己的用字表,兩邊同時換
   //     會因先後順序出現不同譯法);詞綴、物品名、玩家名、我們自己畫的元素都排除。
   //   - 官網重繪把字改回英文時(Vue patch 改 nodeValue),監聽 characterData 再換一次。
+  //   - 開頁時是照「上一次的開關」先換的,bootstrap 確認(confirm)之前換過的字都記著原文,
+  //     結果說不翻(stop)就還原。
   function startDomLayer(dict) {
     const SKIP = '.resultset, .item-popup, .itemPopupContainer, .item-mod, .itemName, .typeLine, .ptm-orig, '
       + '.profile-link, .character-name, script, style, textarea, [contenteditable="true"], [class*="pmz-"]';
     const own = (k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(dict, k) && typeof dict[k] === 'string' && dict[k] !== k;
+    let observer = null;
+    let stopped = false;
+    let undo = []; // 確認前換過的字:{ 節點, 換之前, 換之後 };確認後設成 null,不再記
     function lookup(text) {
       if (own(text)) return dict[text];
       const m = /^\+\s*(.+)$/.exec(text);
@@ -341,16 +383,20 @@
       const zh = lookup(text);
       if (zh == null || skipped(node.parentElement)) return;
       const at = raw.indexOf(text);
-      node.nodeValue = raw.slice(0, at) + zh + raw.slice(at + text.length);
+      const next = raw.slice(0, at) + zh + raw.slice(at + text.length);
+      node.nodeValue = next;
+      undo?.push({ node, raw, next });
     }
     function fixPlaceholder(el) {
       const ph = el.getAttribute('placeholder');
       if (!ph) return;
       const zh = lookup(ph.trim());
-      if (zh != null && !skipped(el)) el.setAttribute('placeholder', zh);
+      if (zh == null || skipped(el)) return;
+      el.setAttribute('placeholder', zh);
+      undo?.push({ el, raw: ph, next: zh });
     }
     function apply(root) {
-      if (!root || !onTradePage()) return;
+      if (stopped || !root || !onTradePage()) return;
       if (root.nodeType === 3) { fixText(root); return; }
       if (root.nodeType !== 1) return;
       if (root.hasAttribute?.('placeholder')) fixPlaceholder(root);
@@ -359,7 +405,23 @@
       for (let n = walker.nextNode(); n; n = walker.nextNode()) fixText(n);
     }
     globalThis.__pmzUiDom = { lookup, apply };
+    const handle = {
+      apply,
+      confirm() { undo = null; },
+      stop() {
+        stopped = true;
+        observer?.disconnect();
+        // 倒著還原:同一個節點換過兩次時要回到最早的原文。官網已經改掉的不動
+        for (const u of (undo ?? []).reverse()) {
+          if (u.node) { if (u.node.nodeValue === u.next) u.node.nodeValue = u.raw; }
+          else if (u.el.getAttribute('placeholder') === u.next) u.el.setAttribute('placeholder', u.raw);
+        }
+        undo = null;
+        delete globalThis.__pmzUiDom;
+      },
+    };
     function watch() {
+      if (stopped) return;
       const pending = new Set();
       let timer = null;
       const flush = () => {
@@ -372,17 +434,19 @@
         pending.add(n);
         if (!timer) timer = setTimeout(flush, 30);
       };
-      new MutationObserver((mutations) => {
+      observer = new MutationObserver((mutations) => {
         for (const m of mutations) {
           if (m.type === 'characterData') queue(m.target);
           else if (m.type === 'attributes') queue(m.target);
           else for (const n of m.addedNodes) queue(n);
         }
-      }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder'] });
       apply(document.body);
     }
-    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return handle;
     if (document.body) watch();
     else document.addEventListener('DOMContentLoaded', watch, { once: true });
+    return handle;
   }
 })();

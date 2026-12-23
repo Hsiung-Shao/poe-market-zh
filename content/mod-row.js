@@ -147,6 +147,15 @@
     return field.startsWith(FIELD_PREFIX) ? field.slice(FIELD_PREFIX.length) : null;
   }
 
+  // 按鈕提示跟著介面語言;切換語言時已經畫好的那些也要換(shared/i18n.js 的 onLang)
+  const t = (k, v) => globalThis.PMZ_I18N?.t(k, v) ?? k;
+  const TIPS = { 'pmz-add': 'modrow.addPlain', 'pmz-ex': 'modrow.exclude' };
+  globalThis.PMZ_I18N?.onLang?.(() => {
+    for (const [cls, key] of Object.entries(TIPS)) {
+      for (const b of document.querySelectorAll(`.pmz-mod-btn.${cls}`)) b.title = t(key);
+    }
+  });
+
   function addButtons(mod) {
     const statId = statIdOf(mod);
     if (!statId || mod.querySelector('.pmz-mod-btns')) return;
@@ -158,17 +167,16 @@
     //   與同日稍早試做的「帶所屬階級下限 + 同步階級選單」。要哪一階請用篩選列的階級選單(≈T▾)。
     // ⚠ 2026-08-31 使用者裁定移除過中間那顆「純加入(不帶數值)」第三顆鈕;現在是 ＋ 本身就是純加入,
     //   按鈕仍只有 ＋/− 兩顆。不要再加第三顆,也不要讓 ＋ 帶回數值。
-    const t = (k, v) => globalThis.PMZ_I18N?.t(k, v) ?? k;
     const specs = [
-      ['+', false, 'pmz-add', t('modrow.addPlain')],
-      ['−', true, 'pmz-ex', t('modrow.exclude')],
+      ['+', false, 'pmz-add'],
+      ['−', true, 'pmz-ex'],
     ];
-    for (const [label, exclude, cls, tip] of specs) {
+    for (const [label, exclude, cls] of specs) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `pmz-mod-btn ${cls}`.trim();
       b.textContent = label;
-      b.title = tip;
+      b.title = t(TIPS[cls]);
       b.addEventListener('click', (ev) => {
         // 結果卡整列都是可點的(會展開/選取),按鈕不能把事件漏下去
         ev.preventDefault();
