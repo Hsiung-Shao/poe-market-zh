@@ -6,8 +6,8 @@
   const { addLocale } = globalThis.PMZ_I18N;
 
   addLocale('pt', () => ({
-    'common.on': 'Ligado',
-    'common.off': 'Desligado',
+    'common.on': 'Sim',
+    'common.off': 'Não',
     'common.ok': 'OK',
     'common.cancel': 'Cancelar',
     'common.continue': 'Continuar',
@@ -3046,8 +3046,8 @@
     'sb.set.sum.bilingual': 'Bilingue : {v}',
     'sb.set.sum.pobbin': 'pobb.in : {v}',
     'sb.set.sum.ninja': 'poe.ninja : {v}',
-    'sb.set.sum.left': 'À gauche',
-    'sb.set.sum.right': 'À droite',
+    'sb.set.sum.left': 'Gauche',
+    'sb.set.sum.right': 'Droite',
     'sb.set.sum.keepOpen': 'Garder ouverte : {v}',
     'sb.set.sum.bulk': 'Achats groupés : {v}',
     'sb.set.sum.allOff': 'Tout désactivé',
